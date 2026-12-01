@@ -19,6 +19,29 @@ import { saveAuthorProfile } from "@/lib/services/authorService";
 
 const COLLECTION_NAME = "blogs";
 
+/** Normalizes titles so casing, extra spacing, and pasted Unicode variants cannot create duplicates. */
+export function normalizeBlogTitle(title: string): string {
+  return title
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase();
+}
+
+async function assertUniqueBlogTitle(title: string, exceptId?: string): Promise<void> {
+  const normalizedTitle = normalizeBlogTitle(title);
+  if (!normalizedTitle) return;
+
+  const snapshot = await getDocs(collection(db, COLLECTION_NAME));
+  const duplicate = snapshot.docs.find((entry) =>
+    entry.id !== exceptId && normalizeBlogTitle(String(entry.data().title || "")) === normalizedTitle
+  );
+
+  if (duplicate) {
+    throw new Error("A blog post with this title already exists. Use a different title or edit the existing post.");
+  }
+}
+
 export const INITIAL_BLOGS: Omit<BlogPost, "id">[] = [
   {
     slug: "shipping-devengine-extreme-60fps-enterprise-studio",
@@ -424,6 +447,7 @@ export async function getBlogBySlug(slug: string): Promise<BlogPost | null> {
 export async function createBlog(
   data: Omit<BlogPost, "id" | "createdAt" | "updatedAt">
 ): Promise<string> {
+  await assertUniqueBlogTitle(data.title);
   const docRef = doc(collection(db, COLLECTION_NAME));
   const now = new Date().toISOString();
   const newPost: BlogPost = {
@@ -449,6 +473,9 @@ export async function updateBlog(
   id: string,
   data: Partial<BlogPost>
 ): Promise<void> {
+  if (typeof data.title === "string") {
+    await assertUniqueBlogTitle(data.title, id);
+  }
   const docRef = doc(db, COLLECTION_NAME, id);
   const sanitized = sanitizeFirestoreData({
     ...data,

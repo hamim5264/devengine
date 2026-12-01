@@ -1,7 +1,7 @@
 import AdminOverlay from "@/components/admin/AdminOverlay";
 import { AdminSelect } from "@/components/admin/AdminFormControls";
 import { onAdminPageAccess } from "@/lib/services/staffAuth";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import Head from "next/head";
 import AdminLayout from "@/components/AdminLayout";
 import Link from "next/link";
@@ -25,6 +25,7 @@ import {
   deleteBlog,
   seedInitialBlogs,
   sortBlogList,
+  normalizeBlogTitle,
 } from "@/lib/services/blogService";
 import { moveToBin } from "@/lib/services/binService";
 import {
@@ -265,6 +266,17 @@ export default function ManageBlogPage() {
   const [authorDropdownOpen, setAuthorDropdownOpen] = useState(false);
   const [authorUploading, setAuthorUploading] = useState(false);
   const authorFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const duplicateTitlePost = useMemo(() => {
+    const normalizedTitle = normalizeBlogTitle(form.title);
+    if (!normalizedTitle) return null;
+
+    return posts.find(
+      (post) =>
+        post.id !== editingPost?.id &&
+        normalizeBlogTitle(post.title || "") === normalizedTitle
+    ) || null;
+  }, [editingPost?.id, form.title, posts]);
 
   // Delete Target
   const [deleteTarget, setDeleteTarget] = useState<BlogPost | null>(null);
@@ -523,6 +535,12 @@ export default function ManageBlogPage() {
   // Submit Save
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (duplicateTitlePost) {
+      alert(`A blog post titled “${duplicateTitlePost.title}” already exists. Choose a different title or edit the existing post.`);
+      return;
+    }
+
     setSaving(true);
     try {
       const parsedTags = tagsInput
@@ -1004,7 +1022,9 @@ export default function ManageBlogPage() {
                 <div>
                   <label className="block text-xs font-medium text-gray-300 mb-1.5 flex items-center justify-between">
                     <span>Title</span>
-                    <span className="text-[10px] text-teal-400 font-mono">*Required</span>
+                    <span className={`text-[10px] font-mono ${duplicateTitlePost ? "text-rose-400" : "text-teal-400"}`}>
+                      {duplicateTitlePost ? "Title already exists" : "*Required"}
+                    </span>
                   </label>
                   <input
                     type="text"
@@ -1012,8 +1032,19 @@ export default function ManageBlogPage() {
                     value={form.title}
                     onChange={(e) => handleTitleChange(e.target.value)}
                     placeholder="e.g. The 48-Hour Outage"
-                    className="w-full h-11 bg-black/40 border border-white/[0.08] focus:border-teal-500/50 rounded-xl px-3.5 text-xs text-white placeholder-gray-500 outline-none transition"
+                    aria-invalid={!!duplicateTitlePost}
+                    aria-describedby={duplicateTitlePost ? "duplicate-title-error" : undefined}
+                    className={`w-full h-11 bg-black/40 border rounded-xl px-3.5 text-xs text-white placeholder-gray-500 outline-none transition ${
+                      duplicateTitlePost
+                        ? "border-rose-400/80 focus:border-rose-400"
+                        : "border-white/[0.08] focus:border-teal-500/50"
+                    }`}
                   />
+                  {duplicateTitlePost && (
+                    <p id="duplicate-title-error" role="alert" className="mt-1.5 text-[11px] leading-4 text-rose-300">
+                      “{duplicateTitlePost.title}” already exists. Use a different title or edit that post.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1505,7 +1536,7 @@ export default function ManageBlogPage() {
               <button
                 type="submit"
                 form="chronicle-form"
-                disabled={saving}
+                disabled={saving || !!duplicateTitlePost}
                 className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-black font-bold text-xs shadow-lg shadow-teal-500/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
               >
                 {saving && (

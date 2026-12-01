@@ -14,12 +14,14 @@ export default function DevKittyUsage({ revision, settings }: { revision: string
     return () => { active = false; };
   }, [revision, refresh]);
   const provider = data?.provider;
+  const negativeAccountBalance = typeof provider?.accountBalance === "number" && provider.accountBalance < 0;
   return <section className={s.panel}>
     <div className={k.sectionHeader}><div><h2>Credits & model usage</h2><p>Provider spending in USD. Model activity covers the last 30 UTC days.</p></div><button className={s.button} type="button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{loading ? "Refreshing…" : "Refresh usage"}</button></div>
     <div className={k.routingStatus}><strong>{settings.billingMode === "paid" ? "Paid mode active" : "Free-only mode active"}</strong><span>{settings.model}</span><small>{settings.billingMode === "paid" ? "Provider credits can be spent in this mode." : "Paid inference and web-search plugins are blocked. Existing spending remains in your history. Firebase hosting, database and function usage are separate."}</small></div>
     {error && <p role="alert">{error}</p>}
     {loading && !data && <p role="status">Loading provider details…</p>}
     {data && <>
+      {negativeAccountBalance && <p className={s.notice} data-error role="alert">OpenRouter is blocking free-model requests because this account has a negative balance ({dollars(provider?.accountBalance)}). Clear the outstanding balance in OpenRouter, then refresh usage. DevKitty remains free-only and will not use paid models.</p>}
       <div className={k.creditGrid} aria-label="Provider credits and spending">
         <div className={k.credit}><span>Account balance</span><strong>{dollars(provider?.accountBalance)}</strong><small>{provider?.accountBalance == null ? "Not exposed by this key’s permissions" : "Credits purchased less account usage"}</small></div>
         <div className={k.credit}><span>Key budget remaining</span><strong>{provider?.status === "connected" && provider.keyRemaining == null && provider.keyLimit == null ? "No key cap" : dollars(provider?.keyRemaining)}</strong><small>{provider?.keyLimit != null ? `${dollars(provider.keyLimit)} limit${provider.limitReset ? ` · resets ${provider.limitReset}` : ""}` : "Key allowance is separate from account balance"}</small></div>

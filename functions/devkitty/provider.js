@@ -33,16 +33,27 @@ async function modelCatalog() {
 async function completion(apiKey, settings, messages, extra = {}) {
   const policy=requestPolicy(settings);
   if(policy.free && (extra.plugins?.length || extra.tools || extra.model || extra.models || extra.provider)) throw new HttpsError('failed-precondition','Paid features and routing overrides are blocked in free mode.');
+  // OpenRouter's free tier supports the Free Models Router itself, but not paid-tier
+  // provider policy controls. Keep the request intentionally simple so the router can
+  // choose any currently available zero-priced model without a paid fallback.
+  const provider=policy.free?undefined:{ data_collection:'deny', require_parameters:true, ...(settings.requireZeroRetention ? { zdr:true } : {}) };
   let result;
   try {
   result = await fetchJson(`${BASE}/chat/completions`, {
-    method:'POST', headers:{ Authorization:`Bearer ${apiKey}`, 'Content-Type':'application/json', 'X-OpenRouter-Title':'DevEngine DevKitty' },
+    method:'POST', headers:{ Authorization:`Bearer ${apiKey}`, 'Content-Type':'application/json', 'HTTP-Referer':'https://devenginehq.com', 'X-Title':'DevEngine DevKitty' },
     body:JSON.stringify({ ...extra, model:policy.model, messages, max_tokens:settings.maxOutputTokens, temperature:settings.temperature,
-      provider:{ data_collection:'deny', require_parameters:true, ...(policy.free?{max_price:{prompt:0,completion:0}}:{}), ...(settings.requireZeroRetention ? { zdr:true } : {}) },
+      ...(provider?{provider}:{}),
       ...(policy.model==='google/gemini-2.5-flash'?{reasoning:{effort:'low',exclude:true}}:{}) }),
   });
   } catch(error) {
-    if(policy.free) throw new HttpsError('failed-precondition','Free AI is temporarily unavailable or its quota/privacy requirements could not be met, bunny. Please try again later. No paid model was used as a fallback.');
+    if(policy.free) {
+      if(error instanceof HttpsError && error.code==='resource-exhausted') throw error;
+      if(error instanceof HttpsError && error.code==='failed-precondition') {
+        if(/no provider credits/i.test(error.message)) throw new HttpsError('failed-precondition','OpenRouter is blocking free-model requests because this account has a negative balance. Clear the outstanding balance in OpenRouter, then try again. DevKitty will remain free-only.');
+        throw error;
+      }
+      throw new HttpsError('failed-precondition','Free AI is temporarily unavailable or its quota could not be met, bunny. Please try again later. No paid model was used as a fallback.');
+    }
     throw error;
   }
   if (!result.choices?.[0]?.message || result.error) throw new HttpsError('unavailable','The AI provider could not complete this answer. Please retry.');

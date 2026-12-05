@@ -31,6 +31,7 @@ export interface EmployeeActivityItem {
   action: string;
   details: string;
   rawTime: any;
+  href: string;
 }
 
 interface OrderRow {
@@ -300,6 +301,7 @@ export default function AdminDashboard() {
             action: "Shift Concluded",
             details: `Logged out at ${data.clockOutTime} (${data.netWorkHours || data.totalHours || 0} hrs net work)`,
             rawTime: data.updatedAt || data.createdAt,
+            href: `/admin/manage-attendance?date=${encodeURIComponent(data.date || "")}`,
           });
         } else if (data.clockInTime) {
           empLogs.push({
@@ -309,6 +311,7 @@ export default function AdminDashboard() {
             action: "Checked In",
             details: `Shift check-in at ${data.clockInTime} for date ${data.date || "today"}`,
             rawTime: data.createdAt,
+            href: `/admin/manage-attendance?date=${encodeURIComponent(data.date || "")}`,
           });
         }
       });
@@ -322,6 +325,7 @@ export default function AdminDashboard() {
           action: "Daily Work Report",
           details: `${data.tasksCompleted?.slice(0, 90) || "Engineering tasks logged"} (${data.hoursWorked || 8} hrs)`,
           rawTime: data.createdAt || data.date,
+          href: `/admin/manage-work-updates?tab=reports&update=${encodeURIComponent(d.id)}`,
         });
       });
 
@@ -334,6 +338,7 @@ export default function AdminDashboard() {
           action: `Sprint: ${data.status ? data.status.replace("_", " ").toUpperCase() : "PROGRESS"}`,
           details: `${data.title} (${data.progressPercent || 0}% completed)`,
           rawTime: data.updatedAt || data.createdAt,
+          href: `/admin/manage-work-updates?tab=tasks&task=${encodeURIComponent(d.id)}`,
         });
       });
 
@@ -588,7 +593,7 @@ export default function AdminDashboard() {
         { title: "Client reviews", count: filteredReviews.length, total: rawReviews.length, icon: "star", href: "/admin/manage-reviews" },
         { title: "Careers", count: filteredCareers.length, total: rawCareers.length, icon: "work", href: "/admin/manage-careers" },
       ]}
-      activities={employeeActivities.map(activity => ({ id: activity.id, name: activity.staffName, action: activity.action, details: activity.details, time: formatRelativeTime(activity.rawTime) }))}
+      activities={employeeActivities.map(activity => ({ id: activity.id, name: activity.staffName, action: activity.action, details: activity.details, time: formatRelativeTime(activity.rawTime), href: activity.href }))}
       events={recentActivities.map(event => ({ id: event.id, title: event.title, description: event.description, time: formatRelativeTime(event.timestamp) }))}
       period={filterMode} setPeriod={setFilterMode} periodLabel={activeFilterLabel}
       date={specificDate} setDate={setSpecificDate} month={specificMonth} setMonth={setSpecificMonth}

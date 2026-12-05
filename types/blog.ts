@@ -27,7 +27,17 @@ export type GridSpanType =
   | "notebook"
   | "casefile"
   | "horizon"
-  | "luxe";
+  | "luxe"
+  | "glass"
+  | "polaroid"
+  | "bento"
+  | "neon"
+  | "magazine"
+  | "timeline"
+  | "stack"
+  | "prism"
+  | "orbit"
+  | "billboard";
 
 export interface BlogAuthor {
   name: string;
@@ -199,6 +209,8 @@ export interface GridSpanInfo {
   icon: string;
   badgeColor: string;
   recommended: string;
+  /** Marks the newest collection so admins can spot it in the style picker. */
+  isNew?: boolean;
   wireframe: {
     // Indices 0..8 in a 3x3 blueprint matrix
     cells: number[];
@@ -465,5 +477,145 @@ export const GRID_SPAN_CONFIG: Record<GridSpanType, GridSpanInfo> = {
     badgeColor: "text-pink-300 border-pink-500/30 bg-pink-500/10",
     recommended: "Premium launches, design showcases, and studio-defining stories.",
     wireframe: { cells: [1, 2, 4, 5] },
+  },
+  glass: {
+    id: "glass",
+    label: "Frosted Glass (1 Column)",
+    shortLabel: "Frosted Glass",
+    cols: 1,
+    rows: 1,
+    tag: "1 COL GLASS",
+    description: "Full-bleed cover with the story floating on a frosted-glass panel that blurs the artwork behind it.",
+    icon: "blur_on",
+    badgeColor: "text-cyan-300 border-cyan-500/30 bg-cyan-500/10",
+    recommended: "Photography-led posts, culture stories, and visual moments.",
+    isNew: true,
+    wireframe: { cells: [0] },
+  },
+  polaroid: {
+    id: "polaroid",
+    label: "Polaroid Snapshot (1 Column)",
+    shortLabel: "Polaroid",
+    cols: 1,
+    rows: 1,
+    tag: "1 COL SNAPSHOT",
+    description: "A tilted instant-photo frame with a square picture and a caption-style story underneath.",
+    icon: "photo_camera",
+    badgeColor: "text-yellow-300 border-yellow-500/30 bg-yellow-500/10",
+    recommended: "Team moments, behind-the-scenes, events, and studio life.",
+    isNew: true,
+    wireframe: { cells: [1] },
+  },
+  bento: {
+    id: "bento",
+    label: "Bento Board (2 Columns)",
+    shortLabel: "Bento Board",
+    cols: 2,
+    rows: 1,
+    tag: "2 COLS BENTO",
+    description: "A modern bento layout: rounded image tile and story tile sitting side by side on a soft board.",
+    icon: "dashboard",
+    badgeColor: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
+    recommended: "Product updates, feature roundups, and launch recaps.",
+    isNew: true,
+    wireframe: { cells: [3, 4] },
+  },
+  neon: {
+    id: "neon",
+    label: "Neon Pulse (1 Column)",
+    shortLabel: "Neon Pulse",
+    cols: 1,
+    rows: 1,
+    tag: "1 COL NEON",
+    description: "A dark card with a glowing cyan neon edge; the monochrome cover blooms into color on hover.",
+    icon: "bolt",
+    badgeColor: "text-[#2cecf7] border-[#2cecf7]/40 bg-[#2cecf7]/10",
+    recommended: "Tech deep-dives, AI and engineering stories, and dev tooling.",
+    isNew: true,
+    wireframe: { cells: [2] },
+  },
+  magazine: {
+    id: "magazine",
+    label: "Magazine Cover (1 Column × 2 Rows)",
+    shortLabel: "Magazine Cover",
+    cols: 1,
+    rows: 2,
+    tag: "1 COL × 2 COVER",
+    description: "A full-height cover with a bold masthead headline on top and story details at the bottom.",
+    icon: "menu_book",
+    badgeColor: "text-fuchsia-300 border-fuchsia-500/30 bg-fuchsia-500/10",
+    recommended: "Interviews, profiles, and signature long-form features.",
+    isNew: true,
+    wireframe: { cells: [2, 5] },
+  },
+  timeline: {
+    id: "timeline",
+    label: "Timeline Entry (Full 3 Columns)",
+    shortLabel: "Timeline Entry",
+    cols: 3,
+    rows: 1,
+    tag: "3 COLS TIMELINE",
+    description: "A full-width chronological row with a date marker on a glowing rail, thumbnail, and story.",
+    icon: "timeline",
+    badgeColor: "text-sky-300 border-sky-500/30 bg-sky-500/10",
+    recommended: "Changelogs, milestones, company history, and progress logs.",
+    isNew: true,
+    wireframe: { cells: [3, 4, 5] },
+  },
+  stack: {
+    id: "stack",
+    label: "Stacked Deck (1 Column)",
+    shortLabel: "Stacked Deck",
+    cols: 1,
+    rows: 1,
+    tag: "1 COL STACK",
+    description: "A card resting on layered sheets, suggesting a series or collection with tactile depth.",
+    icon: "layers",
+    badgeColor: "text-violet-300 border-violet-500/30 bg-violet-500/10",
+    recommended: "Multi-part series, tutorials, and collected resources.",
+    isNew: true,
+    wireframe: { cells: [4] },
+  },
+  prism: {
+    id: "prism",
+    label: "Prism Gradient (2 Columns)",
+    shortLabel: "Prism Gradient",
+    cols: 2,
+    rows: 1,
+    tag: "2 COLS PRISM",
+    description: "A vivid flowing gradient card with big type and a tilted framed thumbnail on the side.",
+    icon: "gradient",
+    badgeColor: "text-pink-300 border-pink-500/30 bg-pink-500/10",
+    recommended: "Announcements, campaigns, hiring news, and celebrations.",
+    isNew: true,
+    wireframe: { cells: [6, 7] },
+  },
+  orbit: {
+    id: "orbit",
+    label: "Orbit Circle (1 Column)",
+    shortLabel: "Orbit Circle",
+    cols: 1,
+    rows: 1,
+    tag: "1 COL ORBIT",
+    description: "A centered composition with a circular cover inside a glowing ring and symmetrical text.",
+    icon: "radio_button_checked",
+    badgeColor: "text-teal-300 border-teal-500/30 bg-teal-500/10",
+    recommended: "Author spotlights, quotes, opinions, and community voices.",
+    isNew: true,
+    wireframe: { cells: [7] },
+  },
+  billboard: {
+    id: "billboard",
+    label: "Billboard Spotlight (Full 3 Columns)",
+    shortLabel: "Billboard",
+    cols: 3,
+    rows: 2,
+    tag: "3 COLS BILLBOARD",
+    description: "A towering full-width stage with a slow-zooming cover and a huge centered headline.",
+    icon: "featured_video",
+    badgeColor: "text-rose-300 border-rose-500/30 bg-rose-500/10",
+    recommended: "Major launches, rebrands, and once-a-year headline stories.",
+    isNew: true,
+    wireframe: { cells: [0, 1, 2, 3, 4, 5] },
   },
 };

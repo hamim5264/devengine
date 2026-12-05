@@ -246,9 +246,6 @@ dialog[data-agreement-preview] [data-admin-document] h1 { font-size:clamp(22px,3
 .admin-content [data-maintenance-editor] .admin-maintenance-switch[aria-checked=true]>span { transform:translateX(27px); background:#04101b; }
 .admin-content [data-theme-settings] [data-admin-document] p { color:var(--devengine-text)!important; font-family:inherit!important; }
 .admin-content [data-theme-settings] [data-admin-document] p:first-child { color:var(--devengine-muted)!important; }
-.admin-content [data-workspace-updates] [data-task-card] { padding:clamp(20px,2.5vw,28px)!important; gap:20px; }
-.admin-content [data-workspace-updates] [data-task-card] h3 { font-size:20px!important; line-height:1.55; }
-.admin-content [data-workspace-updates] [data-task-card] button[title] { min-height:40px; width:40px; }
 @media(prefers-reduced-motion:reduce) { .admin-content .admin-maintenance-switch>span,.admin-content .admin-theme-switch>span { transition:none!important; } }
 /* A native dialog supplies the backdrop; a legacy nested backdrop must never cover its form. */
 .admin-content[data-admin-content] dialog.admin-overlay>div.fixed.inset-0 { z-index:-1!important; pointer-events:none!important; background:transparent!important; backdrop-filter:none!important; }

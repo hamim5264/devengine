@@ -275,3 +275,133 @@
   .articleTitle { font-size:clamp(1.9rem,7.5vw,2.6rem); }
 }
 @media (prefers-reduced-motion:reduce) { .quoteFade, .blogCard { animation:none; } .reviewCard, .blogCard, .readLink :global(.material-symbols-outlined), .search, .input, .textarea, .starChoice > span, .navAutoScrollBtn, .navToggleTrack, .navToggleThumb { transition:none; } }
+
+/* ═══ New collection: 10 modern grid styles ═══ */
+.blogGlass, .blogMagazine, .blogBillboard { position:relative; overflow:hidden; }
+.blogGlass .coverLink, .blogMagazine .coverLink, .blogBillboard .coverLink { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
+.blogGlass .coverImage, .blogMagazine .coverImage, .blogBillboard .coverImage, .blogGlass .coverFallback, .blogMagazine .coverFallback, .blogBillboard .coverFallback { width:100%; height:100%; object-fit:cover; }
+.blogMagazine .overlayBackdrop, .blogBillboard .overlayBackdrop { z-index:1; }
+
+/* 1. Frosted Glass */
+.blogGlass { min-height:440px; justify-content:flex-end; border-color:transparent; }
+.blogGlass .coverImage { transition:transform .6s ease; }
+.blogGlass:hover .coverImage { transform:scale(1.05); }
+.blogGlass .blogCopy { position:relative; z-index:2; margin:.85rem; padding:1.2rem; border-radius:16px; background:color-mix(in srgb, var(--devengine-surface) 64%, transparent); -webkit-backdrop-filter:blur(18px) saturate(1.5); backdrop-filter:blur(18px) saturate(1.5); border:1px solid rgba(255,255,255,.3); box-shadow:0 18px 40px -20px rgba(2,4,10,.55); }
+.blogGlass .blogTitle a { color:var(--devengine-text); }
+.blogGlass .blogFooter { margin-top:1rem; padding-top:.9rem; }
+
+/* 2. Polaroid Snapshot (always a white photo frame) */
+.blogPolaroid { --devengine-text:#14213d; --devengine-muted:#51627d; --devengine-raised:#f1f5f9; --devengine-border:#e2e8f0; --devengine-surface:#ffffff; background:#fff; border-color:#e2e8f0; border-radius:6px; padding:12px 12px 0; transform:rotate(-1.4deg); box-shadow:0 18px 36px -22px rgba(2,4,10,.55); transition:transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .35s; }
+.blogGrid > .blogPolaroid:nth-child(even) { transform:rotate(1.4deg); }
+.blogPolaroid .coverLink { aspect-ratio:1/1; border-radius:3px; }
+.blogPolaroid .coverImage { height:100%; object-fit:cover; }
+.blogPolaroid .blogCopy { padding:1.1rem .4rem 1.2rem; }
+.blogPolaroid .blogTitle a { color:#14213d; }
+
+/* 3. Bento Board */
+.blogBento { grid-column:span 2; display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:10px; padding:10px; background:var(--devengine-raised); }
+.blogBento .coverLink { border-radius:16px; min-height:300px; }
+.blogBento .coverImage { height:100%; object-fit:cover; }
+.blogBento .blogCopy { border-radius:16px; background:var(--devengine-surface); border:1px solid var(--devengine-border); display:flex; flex-direction:column; justify-content:space-between; }
+.blogBento .tags > span { border-radius:10px; background:color-mix(in srgb, #2cecf7 14%, var(--devengine-surface)); border-color:color-mix(in srgb, #2cecf7 40%, var(--devengine-border)); color:var(--devengine-text); }
+.blogBento .blogTitle a { color:var(--devengine-text); }
+
+/* 4. Neon Pulse (always dark) */
+.blogNeon { --devengine-text:#e8fbff; --devengine-muted:#93a4bd; --devengine-raised:#0b1626; --devengine-border:#2cecf744; --devengine-surface:#050a14; background:#050a14; border-color:#2cecf7; box-shadow:0 0 0 1px #2cecf740, 0 0 26px -6px #2cecf7aa, inset 0 0 30px -18px #2cecf7; }
+.blogNeon .coverImage { filter:grayscale(1) contrast(1.1) brightness(.85); transition:filter .5s ease, transform .5s ease; }
+.blogNeon .blogTitle a { color:#e8fbff; text-shadow:0 0 18px #2cecf766; }
+.blogNeon .category :global(.material-symbols-outlined) { text-shadow:0 0 10px #2cecf7; }
+
+/* 5. Magazine Cover */
+.blogMagazine { grid-row:span 2; min-height:580px; border-color:transparent; }
+.blogMagazine .overlayBackdrop { background:linear-gradient(180deg, rgba(2,4,10,.78) 0%, rgba(2,4,10,.1) 32%, rgba(2,4,10,.15) 52%, rgba(2,4,10,.94) 100%)!important; }
+.blogMagazine .blogCopy { --devengine-text:#ffffff; --devengine-muted:#dbe7f5; --devengine-raised:rgba(7,18,28,.55); --devengine-border:rgba(255,255,255,.25); position:relative; z-index:2; flex:1; display:flex; flex-direction:column; }
+.blogMagazine .blogTitle { order:-1; margin:0 0 auto; padding-bottom:2rem; font-size:clamp(2rem,3.2vw,2.9rem); font-weight:800; line-height:.98; text-transform:uppercase; letter-spacing:-.03em; }
+.blogMagazine .blogTitle a { color:#fff; }
+.blogMagazine .featuredLabel { order:-2; align-self:flex-start; }
+
+/* 6. Timeline Entry */
+.blogTimeline { grid-column:1 / -1; position:relative; display:grid; grid-template-columns:120px 220px minmax(0,1fr); align-items:center; gap:1.25rem; padding:.9rem 1.2rem .9rem 0; }
+.timelineDate { position:relative; align-self:stretch; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; color:var(--devengine-muted); font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.timelineDate::before { content:""; position:absolute; top:-1rem; bottom:-1rem; left:50%; width:2px; translate:-50% 0; background:linear-gradient(180deg, transparent, #2cecf7 30%, #2cecf7 70%, transparent); opacity:.55; }
+.timelineDate strong { position:relative; display:grid; place-items:center; width:54px; height:54px; border-radius:50%; background:var(--devengine-surface); border:2px solid #2cecf7; color:var(--devengine-text); font-size:1.35rem; font-weight:800; box-shadow:0 0 0 6px color-mix(in srgb, #2cecf7 14%, transparent), 0 0 24px -6px #2cecf7; letter-spacing:0; }
+.timelineDate span { position:relative; padding:.15rem .5rem; border-radius:6px; background:var(--devengine-surface); }
+.blogTimeline .coverLink { width:220px; height:140px; border-radius:14px; }
+.blogTimeline .coverImage { height:100%; object-fit:cover; }
+.blogTimeline .blogCopy { padding:.4rem 0; }
+.blogTimeline .blogTitle { font-size:1.3rem; margin-bottom:.4rem; }
+.blogTimeline .blogTitle a { color:var(--devengine-text); }
+.blogTimeline .blogFooter { margin-top:.8rem; padding-top:.8rem; flex-direction:row; justify-content:space-between; align-items:center; }
+
+/* 7. Stacked Deck */
+.blogStack { margin:0 14px 14px 0; box-shadow:7px 7px 0 -1px var(--devengine-surface), 7px 7px 0 0 var(--devengine-border), 14px 14px 0 -1px var(--devengine-surface), 14px 14px 0 0 color-mix(in srgb, #2cecf7 45%, var(--devengine-border)); transition:transform .3s ease, box-shadow .3s ease; }
+.blogStack .blogTitle a { color:var(--devengine-text); }
+
+/* 8. Prism Gradient (dark ink on a bright moving gradient) */
+.blogPrism { --devengine-text:#04121a; --devengine-muted:#1f3442; --devengine-raised:rgba(255,255,255,.55); --devengine-border:rgba(4,18,26,.18); grid-column:span 2; display:grid; grid-template-columns:minmax(0,1fr) 200px; align-items:center; gap:1.75rem; padding:clamp(1.5rem,3vw,2.5rem); border-color:transparent; background:linear-gradient(120deg,#2cecf7,#a5b4fc,#f9a8d4,#2cecf7); background-size:300% 300%; animation:softAppear .4s ease-out both, prismShift 14s ease-in-out infinite; }
+.blogPrism .coverLink { order:2; width:200px; aspect-ratio:1/1; border-radius:24px; border:6px solid rgba(255,255,255,.85); transform:rotate(4deg); box-shadow:0 22px 40px -18px rgba(4,18,26,.55); transition:transform .4s cubic-bezier(.34,1.56,.64,1); }
+.blogPrism .coverImage { height:100%; object-fit:cover; }
+.blogPrism .blogCopy { padding:0; }
+.blogPrism .blogTitle { font-size:clamp(1.6rem,2.6vw,2.3rem); font-weight:800; line-height:1.15; }
+.blogPrism .blogTitle a { color:#04121a; }
+.blogPrism .readLink, .blogPrism .readLink :global(.material-symbols-outlined) { color:#04121a; }
+@keyframes prismShift { 0%,100% { background-position:0% 50%; } 50% { background-position:100% 50%; } }
+
+/* 9. Orbit Circle */
+.blogOrbit { align-items:center; text-align:center; padding-top:1.8rem; background:radial-gradient(circle at 50% 0, color-mix(in srgb, #2cecf7 20%, transparent), var(--devengine-surface) 62%); }
+.blogOrbit .coverLink { flex:none; width:168px; height:168px; border-radius:50%; margin:0 auto; box-shadow:0 0 0 6px var(--devengine-surface), 0 0 0 8px #2cecf7, 0 20px 44px -16px #2cecf7; transition:transform .5s ease; }
+.blogOrbit .coverImage, .blogOrbit .coverFallback { width:100%; height:100%; min-height:0; object-fit:cover; }
+.blogOrbit .articleMeta, .blogOrbit .tags { justify-content:center; }
+.blogOrbit .blogFooter { align-items:center; }
+.blogOrbit .blogTitle a { color:var(--devengine-text); }
+
+/* 10. Billboard Spotlight */
+.blogBillboard { grid-column:1 / -1; min-height:560px; display:flex; align-items:center; justify-content:center; text-align:center; border-color:transparent; }
+.blogBillboard .coverImage { animation:billboardZoom 24s ease-in-out infinite alternate; }
+.blogBillboard .overlayBackdrop { background:radial-gradient(ellipse at center, rgba(2,4,10,.55) 0%, rgba(2,4,10,.82) 70%, rgba(2,4,10,.95) 100%)!important; }
+.blogBillboard .blogCopy { --devengine-text:#ffffff; --devengine-muted:#dbe7f5; --devengine-raised:rgba(7,18,28,.55); --devengine-border:rgba(255,255,255,.28); position:relative; z-index:2; max-width:860px; padding:clamp(2rem,5vw,4rem); display:flex; flex-direction:column; align-items:center; }
+.blogBillboard .articleMeta, .blogBillboard .tags { justify-content:center; }
+.blogBillboard .blogTitle { font-size:clamp(2.4rem,5vw,4.6rem); font-weight:800; line-height:1.02; }
+.blogBillboard .blogTitle a { color:#fff; }
+.blogBillboard .excerpt { font-size:1rem; max-width:640px; }
+.blogBillboard .blogFooter { width:100%; align-items:center; }
+@keyframes billboardZoom { from { transform:scale(1); } to { transform:scale(1.12); } }
+
+@media (hover:hover) and (pointer:fine) {
+  .blogPolaroid:hover, .blogGrid > .blogPolaroid:nth-child(even):hover { transform:rotate(0) translateY(-6px); box-shadow:0 28px 50px -24px rgba(2,4,10,.6); border-color:#e2e8f0; }
+  .blogNeon:hover { box-shadow:0 0 0 1px #2cecf7, 0 0 42px -4px #2cecf7, inset 0 0 36px -16px #2cecf7; }
+  .blogNeon:hover .coverImage { filter:none; transform:scale(1.04); }
+  .blogStack:hover { transform:translate(-3px,-3px); box-shadow:10px 10px 0 -1px var(--devengine-surface), 10px 10px 0 0 var(--devengine-border), 20px 20px 0 -1px var(--devengine-surface), 20px 20px 0 0 #2cecf7; }
+  .blogPrism:hover .coverLink { transform:rotate(0) scale(1.04); }
+  .blogOrbit:hover .coverLink { transform:scale(1.05) rotate(-3deg); }
+}
+
+@media (max-width:1050px) {
+  .blogBento, .blogPrism { grid-column:1 / -1; }
+  .blogTimeline { grid-template-columns:96px 170px minmax(0,1fr); }
+  .blogTimeline .coverLink { width:170px; height:120px; }
+}
+@media (max-width:700px) {
+  .blogBento { grid-template-columns:minmax(0,1fr); }
+  .blogBento .coverLink { min-height:200px; }
+  .blogPrism { grid-template-columns:minmax(0,1fr); }
+  .blogPrism .coverLink { order:-1; width:100%; aspect-ratio:16/10; transform:rotate(-1.5deg); }
+  .blogTimeline { grid-template-columns:72px minmax(0,1fr); padding:1rem 1rem 1rem 0; }
+  .blogTimeline .coverLink { grid-column:2; width:100%; height:170px; }
+  .blogTimeline .blogCopy { grid-column:2; }
+  .blogTimeline .timelineDate { grid-row:1 / span 2; }
+  .blogTimeline .blogFooter { flex-direction:column; align-items:start; }
+  .blogBillboard { min-height:460px; }
+  .blogMagazine { min-height:500px; }
+}
+@media (max-width:560px) {
+  .blogBento, .blogPrism, .blogTimeline, .blogBillboard, .blogMagazine { grid-column:auto; grid-row:auto; }
+  .blogPolaroid, .blogGrid > .blogPolaroid:nth-child(even) { transform:none; }
+  .blogStack { margin:0 10px 10px 0; }
+  .blogGlass { min-height:400px; }
+  .blogTimeline .timelineDate strong { width:44px; height:44px; font-size:1.1rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .blogPrism, .blogBillboard .coverImage { animation:none; }
+  .blogPolaroid, .blogStack, .blogOrbit .coverLink, .blogPrism .coverLink, .blogNeon .coverImage, .blogGlass .coverImage { transition:none; }
+}

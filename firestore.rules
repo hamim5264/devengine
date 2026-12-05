@@ -218,7 +218,7 @@ service cloud.firestore {
     match /studio_user_settings/{uid} {
       allow read: if studioMember() && uid == request.auth.uid;
       allow create, update: if studioMember() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['background']) &&
-        request.resource.data.background in ['aurora', 'grid', 'paper', 'stars', 'calm', 'cyber', 'neon', 'hex', 'topo', 'nebula'];
+        request.resource.data.background in ['aurora', 'grid', 'paper', 'stars', 'calm', 'cyber', 'neon', 'hex', 'topo', 'nebula', 'sunset', 'ocean', 'forest', 'sakura', 'carbon'];
       match /chats/{chatId} {
         allow read: if studioMember() && uid == request.auth.uid;
         allow create, update: if studioMember() && uid == request.auth.uid &&

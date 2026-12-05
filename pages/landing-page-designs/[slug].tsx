@@ -21,6 +21,16 @@ import {
 import type { LandingDesign, DesignReview } from "@/types/marketplace";
 import PurchaseRequestSheet from "@/components/marketplace/PurchaseRequestSheet";
 import GuestAuthSheet from "@/components/marketplace/GuestAuthSheet";
+import fx from "@/components/marketplace/ExploreMotion.module.css";
+import dd from "@/components/marketplace/DesignDetail.module.css";
+
+const AVATAR_GRADIENTS = [
+  "linear-gradient(135deg,#2cecf7,#a5f3fc)",
+  "linear-gradient(135deg,#a78bfa,#f0abfc)",
+  "linear-gradient(135deg,#34d399,#bef264)",
+  "linear-gradient(135deg,#fbbf24,#fb7185)",
+];
+const motionDelay = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
 // Helper to convert any YouTube URL into an embed URL
 function getYouTubeEmbedUrl(url?: string): string {
@@ -472,9 +482,38 @@ export default function DesignDetail() {
     }
   };
 
+  // ── UI-only motion: scroll reveal + mobile purchase bar ──
+  const [showMobileBar, setShowMobileBar] = useState(false);
+  useEffect(() => {
+    if (loading || !design) return;
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!("IntersectionObserver" in window)) {
+      nodes.forEach((n) => n.setAttribute("data-visible", "true"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.setAttribute("data-visible", "true");
+          io.unobserve(entry.target);
+        }
+      }),
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+    nodes.forEach((n) => io.observe(n));
+    return () => io.disconnect();
+  }, [loading, design?.id, reviews.length, relatedDesigns.length]);
+
+  useEffect(() => {
+    const onScroll = () => setShowMobileBar(window.scrollY > 520);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--devengine-bg)] flex flex-col justify-between">
+      <div className="min-h-screen bg-[var(--devengine-page)] flex flex-col justify-between">
         <LandingNavbar />
         <div className="py-32 flex flex-col items-center justify-center gap-3">
           <HelixLoader size={50} color="#2cecf7" />
@@ -489,7 +528,7 @@ export default function DesignDetail() {
 
   if (!design) {
     return (
-      <div className="min-h-screen bg-[var(--devengine-bg)] flex flex-col justify-between text-slate-900 dark:text-white">
+      <div className="min-h-screen bg-[var(--devengine-page)] flex flex-col justify-between text-slate-900 dark:text-white">
         <LandingNavbar />
         <div className="max-w-md mx-auto text-center py-32 px-4">
           <span className="material-symbols-outlined text-6xl text-slate-400 mb-3">
@@ -513,6 +552,28 @@ export default function DesignDetail() {
 
   const embedVideoUrl = getYouTubeEmbedUrl(design.videoUrl);
 
+  // Display-only helpers (formatting existing values, no data changes)
+  const currencySymbol = design.currency === "BDT" ? "৳" : "$";
+  const priceLabel = design.price?.toLocaleString() || "3,900";
+  const savingsAmount = design.originalPrice && design.price ? Math.max(0, design.originalPrice - design.price) : 0;
+  const salesLabel = (design.salesCount || 3200) >= 1000
+    ? `${((design.salesCount || 3200) / 1000).toFixed(1)}k+`
+    : String(design.salesCount);
+  const ratedReviews = reviews.filter((r) => typeof r.rating === "number" && r.rating > 0);
+  const averageRating = ratedReviews.length
+    ? (ratedReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / ratedReviews.length).toFixed(1)
+    : "5.0";
+  const ratingBreakdown = [5, 4, 3, 2, 1].map((star) => {
+    const count = ratedReviews.filter((r) => Math.round(r.rating || 0) === star).length;
+    const total = ratedReviews.length;
+    return { star, count: total ? count : star === 5 ? reviews.length || 5 : 0, percent: total ? Math.round((count / total) * 100) : star === 5 ? 100 : 0 };
+  });
+  const activeViewLabel = { preview: "Live preview", desktop: "Desktop", tablet: "Tablet", mobile: "Mobile", components: "Components" }[activeView];
+  const watchPreview = () => {
+    setActiveView("preview");
+    document.getElementById("design-showcase")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <>
       <Head>
@@ -527,7 +588,7 @@ export default function DesignDetail() {
         <link rel="canonical" href={`https://www.devenginehq.com/landing-page-designs/${design.slug}`} />
       </Head>
 
-      <div className="min-h-screen bg-[var(--devengine-bg)] text-slate-900 dark:text-white flex flex-col font-sans transition-colors duration-200">
+      <div className="min-h-screen bg-[var(--devengine-page)] text-slate-900 dark:text-white flex flex-col font-sans transition-colors duration-200">
         <LandingNavbar />
 
         {/* TOAST NOTIFICATION */}
@@ -595,103 +656,124 @@ export default function DesignDetail() {
           </div>
         )}
 
-        <main className="flex-1 pt-24 sm:pt-28 pb-24">
+        <main className="relative isolate flex-1 pt-24 sm:pt-28 pb-28 lg:pb-24 overflow-x-clip">
+          {/* Ambient animated backdrop */}
+          <div className={fx.backdrop} aria-hidden="true">
+            <div className={fx.gridGlow} />
+            <div className={`${fx.blob} ${fx.blobA}`} />
+            <div className={`${fx.blob} ${fx.blobB}`} />
+            <div className={`${fx.blob} ${fx.blobC}`} />
+          </div>
+
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            {/* ════════════════════ 1. TOP HERO SPLIT (METADATA + 3D PERSPECTIVE MOCKUPS) ════════════════════ */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center pt-2 pb-4">
-              {/* Left Column: Breadcrumb, Category, Title, Subtitle, Author, Ratings */}
-              <div className="lg:col-span-6 space-y-4">
-                {/* Breadcrumbs */}
-                <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <Link href="/" className="hover:text-slate-900 dark:hover:text-white flex items-center transition-colors">
-                    <span className="material-symbols-outlined text-sm">home</span>
-                  </Link>
-                  <span>&gt;</span>
-                  <Link href="/landing-page-designs" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-                    Designs
-                  </Link>
-                  <span>&gt;</span>
-                  <Link
-                    href={`/landing-page-designs?category=${design.category}`}
-                    className="capitalize hover:text-slate-900 dark:hover:text-white transition-colors"
-                  >
-                    {design.categoryName || design.category}
-                  </Link>
-                  <span>&gt;</span>
-                  <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[160px] sm:max-w-[200px]">
-                    {design.title}
-                  </span>
+            {/* ════════════════════ 1. HERO ════════════════════ */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center pt-4 pb-6">
+              <div className="lg:col-span-6 space-y-6 min-w-0">
+                <nav aria-label="Breadcrumb" className={`${fx.rise} ${dd.crumbs} ${dd.glass}`} style={motionDelay(0)}>
+                  <Link href="/" className="flex items-center"><span className="material-symbols-outlined text-base">home</span></Link>
+                  <span className={`material-symbols-outlined ${dd.crumbSep}`}>chevron_right</span>
+                  <Link href="/landing-page-designs">Designs</Link>
+                  <span className={`material-symbols-outlined ${dd.crumbSep}`}>chevron_right</span>
+                  <Link href={`/landing-page-designs?category=${design.category}`} className="capitalize">{design.categoryName || design.category}</Link>
+                  <span className={`material-symbols-outlined ${dd.crumbSep}`}>chevron_right</span>
+                  <span className="font-bold truncate max-w-[140px] sm:max-w-[220px]" style={{ color: "var(--devengine-text)" }}>{design.title}</span>
                 </nav>
 
-                {/* Category Pill Badge */}
-                <div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2cecf7]/10 dark:bg-[#2cecf7]/15 text-[#008f9b] dark:text-[#2cecf7] border border-[#2cecf7]/30 text-xs font-bold tracking-wide">
-                    <span className="material-symbols-outlined text-sm">category</span>
-                    <span>{design.categoryName || "Portfolio"}</span>
+                <div className={`${fx.rise} flex flex-wrap gap-2`} style={motionDelay(80)}>
+                  <span className={`${dd.chip} ${dd.chipBrand}`}>
+                    <span className="material-symbols-outlined">category</span>
+                    {design.categoryName || "Portfolio"}
+                  </span>
+                  <span className={`${dd.chip} ${dd.chipGold}`}>
+                    <span className="material-symbols-outlined">workspace_premium</span>
+                    Premium design
+                  </span>
+                  <span className={dd.chip}>
+                    <span className="material-symbols-outlined" style={{ color: "#10b981" }}>devices</span>
+                    Fully responsive
                   </span>
                 </div>
 
-                {/* Big Bold Headline */}
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.08]">
+                <h1 className={`${fx.rise} ${dd.title} text-5xl sm:text-6xl lg:text-7xl`} style={motionDelay(160)}>
                   {design.title}
                 </h1>
 
-                {/* Subtitle / Description */}
-                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                <p className={`${fx.rise} text-base sm:text-lg leading-relaxed max-w-xl`} style={{ ...motionDelay(240), color: "var(--devengine-muted)" }}>
                   {design.shortDescription || design.fullDescription}
                 </p>
 
-                {/* Author Bar */}
-                <div className="flex items-center gap-3 pt-1">
-                  <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center font-bold text-xs text-white shrink-0 shadow-sm">
-                    DE
+                <div className={`${fx.rise} ${dd.statGrid}`} style={motionDelay(320)}>
+                  <div className={`${dd.stat} ${dd.glass}`} style={{ "--stat-color": "#f59e0b" } as React.CSSProperties}>
+                    <span className={dd.statIcon}><span className="material-symbols-outlined">star</span></span>
+                    <span className={dd.statValue}>{averageRating}</span>
+                    <span className={dd.statLabel}>{reviews.length || 5} reviews</span>
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <strong className="text-sm font-bold text-slate-900 dark:text-white">DevEngine HQ</strong>
-                      <span
-                        className="w-4 h-4 rounded-full bg-[#2cecf7] text-[#02040a] flex items-center justify-center text-[10px] font-black"
-                        title="Verified Studio"
-                      >
-                        ✓
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                        D-PRO
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>Available for custom work</span>
-                    </div>
+                  <div className={`${dd.stat} ${dd.glass}`} style={{ "--stat-color": "#2cecf7" } as React.CSSProperties}>
+                    <span className={dd.statIcon}><span className="material-symbols-outlined">bolt</span></span>
+                    <span className={dd.statValue}>{salesLabel}</span>
+                    <span className={dd.statLabel}>Sales</span>
+                  </div>
+                  <div className={`${dd.stat} ${dd.glass}`} style={{ "--stat-color": "#f43f5e" } as React.CSSProperties}>
+                    <span className={dd.statIcon}><span className="material-symbols-outlined">favorite</span></span>
+                    <span className={dd.statValue}>{likesCount > 0 ? likesCount : 14}</span>
+                    <span className={dd.statLabel}>Saved by buyers</span>
                   </div>
                 </div>
 
-                {/* Stats row (Rating + Sales) */}
-                <div className="flex items-center gap-5 text-xs font-semibold text-slate-600 dark:text-slate-300 pt-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-amber-500 text-sm">★</span>
-                    <span className="font-bold text-slate-900 dark:text-white">5.0</span>
-                    <span className="text-slate-400">({reviews.length || 5} reviews)</span>
+                <div className={`${fx.rise} flex flex-col sm:flex-row gap-3`} style={motionDelay(400)}>
+                  <button type="button" onClick={() => setIsCheckoutOpen(true)} className={`${dd.buy} h-14 px-7 text-base`}>
+                    <span className="material-symbols-outlined">shopping_cart</span>
+                    <span>{design.isFree ? "Download Free" : `Buy now · ${currencySymbol}${priceLabel}`}</span>
+                    <span className={`material-symbols-outlined ${dd.buyArrow}`}>arrow_forward</span>
+                  </button>
+                  <button type="button" onClick={watchPreview} className={`${dd.ghostBtn} ${dd.glass} h-14 px-6 text-base`}>
+                    <span className={dd.playDot}><span className="material-symbols-outlined">play_arrow</span></span>
+                    Watch live preview
+                  </button>
+                </div>
+
+                <div className={`${fx.rise} flex flex-col gap-4`} style={motionDelay(480)}>
+                  <div className={dd.trustRow}>
+                    <span><span className="material-symbols-outlined">bolt</span>Instant delivery</span>
+                    <span><span className="material-symbols-outlined">autorenew</span>Lifetime updates</span>
+                    <span><span className="material-symbols-outlined">verified_user</span>Commercial license</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-sm text-[#00c5d4] dark:text-[#2cecf7]">bolt</span>
-                    <span>
-                      {(design.salesCount || 3200) >= 1000
-                        ? `${((design.salesCount || 3200) / 1000).toFixed(1)}k+`
-                        : design.salesCount}{" "}
-                      sales
-                    </span>
+                  <div className={`${dd.author} ${dd.glass}`}>
+                    <span className={dd.authorAvatar}>DE</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <strong className="text-sm font-extrabold" style={{ color: "var(--devengine-text)" }}>DevEngine HQ</strong>
+                        <span className="material-symbols-outlined text-[18px] text-[#0ea5e9] dark:text-[#2cecf7]" title="Verified Studio">verified</span>
+                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">D-PRO</span>
+                      </div>
+                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Available for custom work</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: 3D Perspective Floating Mockup Composition with Animated Auto-Swipe */}
+              {/* Right: 3D mockup deck */}
               <div
-                className="lg:col-span-6 relative flex items-center justify-center min-h-[320px] sm:min-h-[420px] overflow-hidden select-none group/deck"
+                className={`${fx.fanRight} ${dd.stage} lg:col-span-6 flex items-center justify-center min-h-[320px] sm:min-h-[460px] select-none group/deck`}
                 onMouseEnter={() => setIsHeroSwipePaused(true)}
                 onMouseLeave={() => setIsHeroSwipePaused(false)}
               >
-                {/* 3D Mockup Card with animated auto swipe */}
+                <div className={dd.halo} aria-hidden="true" />
+                <div className={dd.orbit} aria-hidden="true" />
+
+                <span className={`${dd.floatBadge} ${dd.glass} hidden sm:inline-flex`} style={{ left: "2%", top: "10%" }}>
+                  <span className={dd.floatIcon} style={{ background: "rgba(44,236,247,.18)", color: "#0891b2" }}><span className="material-symbols-outlined">speed</span></span>
+                  60 FPS motion
+                </span>
+                <span className={`${dd.floatBadge} ${dd.glass} hidden sm:inline-flex`} style={{ right: "0%", top: "44%", animationDelay: "-1.6s" }}>
+                  <span className={dd.floatIcon} style={{ background: "rgba(16,185,129,.18)", color: "#10b981" }}><span className="material-symbols-outlined">devices</span></span>
+                  Pixel-perfect on every screen
+                </span>
+                <span className={`${dd.floatBadge} ${dd.glass} hidden sm:inline-flex`} style={{ left: "6%", bottom: "6%", animationDelay: "-3.2s" }}>
+                  <span className={dd.floatIcon} style={{ background: "rgba(245,158,11,.18)", color: "#f59e0b" }}><span className="material-symbols-outlined">star</span></span>
+                  {averageRating} buyer rating
+                </span>
+
                 <div
                   className="relative w-full max-w-lg aspect-[16/11] flex items-center justify-center cursor-pointer"
                   style={{ perspective: "1200px" }}
@@ -701,8 +783,6 @@ export default function DesignDetail() {
                   {heroDeckSlides.map((slide, idx) => {
                     const offset = (idx - heroSlideIndex + heroDeckSlides.length) % heroDeckSlides.length;
                     const isFront = offset === 0;
-
-                    // Clean presentation without offset white ghost cards in the background
                     let transformStyle = "";
                     let zIndex = 10;
                     let opacity = 0;
@@ -721,80 +801,44 @@ export default function DesignDetail() {
                         transformStyle = "perspective(1200px) rotateY(-6deg) rotateX(4deg) translateZ(0px) scale(1)";
                       }
                     } else {
-                      zIndex = 5;
-                      opacity = 0;
-                      pointerEvents = "none";
                       transformStyle = "perspective(1200px) rotateY(0deg) translateZ(-50px) scale(0.95)";
                     }
 
                     return (
                       <div
                         key={slide.id}
-                        className={`absolute w-72 sm:w-96 md:w-[420px] aspect-[16/10] rounded-2xl sm:rounded-3xl bg-slate-950 border overflow-hidden shadow-2xl transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        className={`absolute w-72 sm:w-96 md:w-[440px] aspect-[16/10] rounded-2xl sm:rounded-3xl bg-slate-950 border overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isFront
-                            ? "border-slate-300 dark:border-slate-700/80 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+                            ? "border-white/60 dark:border-[#2cecf7]/40 shadow-[0_40px_80px_-25px_rgba(2,4,10,0.55),0_0_0_1px_rgba(44,236,247,0.25)]"
                             : "border-transparent opacity-0 pointer-events-none"
                         }`}
-                        style={{
-                          transform: transformStyle,
-                          zIndex,
-                          opacity,
-                          pointerEvents,
-                        }}
+                        style={{ transform: transformStyle, zIndex, opacity, pointerEvents }}
                       >
-                        {/* Browser Toolbar Header */}
                         <div className="h-6 sm:h-7 bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/70 px-3 flex items-center justify-between">
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span className="w-2 h-2 rounded-full bg-rose-400" />
                             <span className="w-2 h-2 rounded-full bg-amber-400" />
                             <span className="w-2 h-2 rounded-full bg-emerald-400" />
                           </div>
-                          <span className="text-[9px] sm:text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate max-w-[160px] sm:max-w-[200px] text-center">
-                            {slide.title}
-                          </span>
+                          <span className="text-[9px] sm:text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate max-w-[160px] sm:max-w-[200px] text-center">{slide.title}</span>
                           <div className="flex items-center gap-1 shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#2cecf7] animate-ping" />
-                            <span className="text-[8px] font-mono font-bold text-[#008f9b] dark:text-[#2cecf7]">
-                              AUTO
-                            </span>
+                            <span className="text-[8px] font-mono font-bold text-[#008f9b] dark:text-[#2cecf7]">AUTO</span>
                           </div>
                         </div>
-
-                        {/* Image Showcase */}
                         <div className="relative w-full h-[calc(100%-24px)] sm:h-[calc(100%-28px)] bg-slate-950 overflow-hidden">
-                          <img
-                            src={slide.url}
-                            alt={slide.badge}
-                            className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
-                          />
-
-                          {/* Subtle Bottom-only Vignette for Badge Readability */}
-                          {isFront && (
-                            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none" />
-                          )}
-
-                          {/* Front Card Interactive Controls & Badge */}
+                          <img src={slide.url} alt={slide.badge} className="w-full h-full object-cover transition-transform duration-700 hover:scale-105" />
+                          {isFront && <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none" />}
                           {isFront && (
                             <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white pointer-events-auto">
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#02040a]/85 backdrop-blur-md text-[#2cecf7] border border-[#2cecf7]/30 shadow">
-                                {slide.badge}
-                              </span>
-
-                              {/* Interactive Paging Pips */}
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#02040a]/85 backdrop-blur-md text-[#2cecf7] border border-[#2cecf7]/30 shadow">{slide.badge}</span>
                               <div className="flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
                                 {heroDeckSlides.map((_, pIdx) => (
                                   <button
                                     key={pIdx}
                                     type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setHeroSlideIndex(pIdx);
-                                    }}
-                                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                      heroSlideIndex === pIdx
-                                        ? "w-4 bg-[#2cecf7] shadow-[0_0_8px_rgba(44,236,247,0.8)]"
-                                        : "w-1.5 bg-white/40 hover:bg-white/80"
-                                    }`}
+                                    onClick={(e) => { e.stopPropagation(); setHeroSlideIndex(pIdx); }}
+                                    className={`h-1.5 rounded-full transition-all cursor-pointer ${heroSlideIndex === pIdx ? "w-4 bg-[#2cecf7] shadow-[0_0_8px_rgba(44,236,247,0.8)]" : "w-1.5 bg-white/40 hover:bg-white/80"}`}
                                     title={`Slide ${pIdx + 1}`}
                                   />
                                 ))}
@@ -806,34 +850,21 @@ export default function DesignDetail() {
                     );
                   })}
 
-                  {/* Manual Swipe Arrows on Hover */}
-                  <button
-                    type="button"
-                    onClick={(e) => handlePrevHeroSlide(e)}
-                    className="absolute -left-3 sm:-left-5 top-1/2 -translate-y-1/2 z-40 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[#070e1a]/95 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xl flex items-center justify-center opacity-0 group-hover/deck:opacity-100 transition-all hover:scale-110 hover:border-[#2cecf7] cursor-pointer"
-                    title="Previous preview (swipe back)"
-                  >
+                  <button type="button" onClick={(e) => handlePrevHeroSlide(e)} className="absolute -left-2 sm:-left-5 top-1/2 -translate-y-1/2 z-40 w-10 h-10 rounded-full bg-white/95 dark:bg-[#070e1a]/95 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xl flex items-center justify-center opacity-100 lg:opacity-0 group-hover/deck:opacity-100 transition-all hover:scale-110 hover:border-[#2cecf7] cursor-pointer" title="Previous preview">
                     <span className="material-symbols-outlined text-base">chevron_left</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => handleNextHeroSlide(e)}
-                    className="absolute -right-3 sm:-right-5 top-1/2 -translate-y-1/2 z-40 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 dark:bg-[#070e1a]/95 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xl flex items-center justify-center opacity-0 group-hover/deck:opacity-100 transition-all hover:scale-110 hover:border-[#2cecf7] cursor-pointer"
-                    title="Next preview (swipe forward)"
-                  >
+                  <button type="button" onClick={(e) => handleNextHeroSlide(e)} className="absolute -right-2 sm:-right-5 top-1/2 -translate-y-1/2 z-40 w-10 h-10 rounded-full bg-white/95 dark:bg-[#070e1a]/95 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 shadow-xl flex items-center justify-center opacity-100 lg:opacity-0 group-hover/deck:opacity-100 transition-all hover:scale-110 hover:border-[#2cecf7] cursor-pointer" title="Next preview">
                     <span className="material-symbols-outlined text-base">chevron_right</span>
                   </button>
                 </div>
               </div>
             </section>
 
-            {/* ════════════════════ 2. VIEW SWITCHER & ACTION TOOLBAR BAR ════════════════════ */}
-            <section className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 py-4 my-6 border-y border-slate-200/80 dark:border-slate-800">
-              {/* Segmented View Control (Preview, Desktop, Tablet, Mobile, Components) */}
-              <div className="flex items-center gap-1 p-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 overflow-x-auto">
+            {/* ════════════════════ 2. VIEW SWITCHER & ACTIONS ════════════════════ */}
+            <section data-reveal className={`${dd.reveal} ${dd.toolbar} ${dd.glass} mt-8 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-3`}>
+              <div className={dd.tabs} role="tablist" aria-label="Preview mode">
                 {[
-                  { key: "preview" as const, label: "Preview", icon: "play_arrow" },
+                  { key: "preview" as const, label: "Live preview", icon: "play_circle" },
                   { key: "desktop" as const, label: "Desktop", icon: "desktop_windows" },
                   { key: "tablet" as const, label: "Tablet", icon: "tablet_mac" },
                   { key: "mobile" as const, label: "Mobile", icon: "smartphone" },
@@ -842,580 +873,414 @@ export default function DesignDetail() {
                   <button
                     key={tab.key}
                     type="button"
+                    role="tab"
+                    aria-selected={activeView === tab.key}
                     onClick={() => setActiveView(tab.key)}
-                    className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      activeView === tab.key
-                        ? "bg-[#2cecf7] text-[#02040a] shadow-[0_2px_12px_rgba(44,236,247,0.35)]"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
+                    className={`${dd.tab} ${activeView === tab.key ? dd.tabActive : ""}`}
                   >
-                    <span className="material-symbols-outlined text-base shrink-0">{tab.icon}</span>
-                    <span>{tab.label}</span>
+                    <span className="material-symbols-outlined">{tab.icon}</span>
+                    {tab.label}
                   </button>
                 ))}
               </div>
 
-              {/* Right: Actions (Likes Pill, Share, Primary Purchase CTA) */}
-              <div className="flex items-center gap-2.5 self-end sm:self-auto">
-                {/* Heart / Favorites Count */}
+              <div className="flex items-center gap-2 justify-end">
                 <button
                   type="button"
                   onClick={handleToggleFavorite}
-                  className={`relative overflow-visible px-3.5 py-2 rounded-full border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  className={`relative h-[42px] px-4 rounded-[14px] border text-sm font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                     isFavorite
-                      ? "border-rose-500/50 bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.35)]"
-                      : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-rose-400 hover:text-rose-500"
+                      ? "border-rose-500/50 bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 shadow-[0_0_18px_rgba(244,63,94,0.35)]"
+                      : "border-[var(--devengine-border)] bg-[var(--devengine-surface)] text-[var(--devengine-text)] hover:border-rose-400 hover:text-rose-500"
                   } ${isHeartBouncing ? "scale-110 border-rose-400" : ""}`}
-                  title={isFavorite ? "Saved" : "Save shot"}
+                  title={isFavorite ? "Saved" : "Save design"}
                 >
-                  {isHeartBouncing && (
-                    <span className="absolute inset-0 rounded-full border-2 border-rose-500 animate-ping pointer-events-none" />
-                  )}
-                  <span
-                    className={`material-symbols-outlined text-base transition-transform duration-300 ${
-                      isFavorite ? "text-rose-500 font-fill" : ""
-                    } ${isHeartBouncing ? "scale-140 -rotate-12 animate-bounce" : ""}`}
-                  >
+                  {isHeartBouncing && <span className="absolute inset-0 rounded-[14px] border-2 border-rose-500 animate-ping pointer-events-none" />}
+                  <span className={`material-symbols-outlined text-lg transition-transform duration-300 ${isFavorite ? "text-rose-500 font-fill" : ""} ${isHeartBouncing ? "-rotate-12 animate-bounce" : ""}`}>
                     {isFavorite ? "favorite" : "favorite_border"}
                   </span>
-                  <span className={isHeartBouncing ? "scale-110 font-black text-rose-500" : ""}>
-                    {likesCount > 0 ? likesCount : 14}
-                  </span>
+                  <span>{likesCount > 0 ? likesCount : 14}</span>
                 </button>
-
-                {/* Share Link */}
-                <button
-                  type="button"
-                  onClick={handleShare}
-                  className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-[#2cecf7] flex items-center justify-center transition-colors cursor-pointer"
-                  title="Share link"
-                >
-                  <span className="material-symbols-outlined text-base">share</span>
+                <button type="button" onClick={handleShare} className={dd.iconBtn} title="Share link" aria-label="Share link">
+                  <span className="material-symbols-outlined text-lg">share</span>
                 </button>
-
-                {/* Purchase CTA Pill Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsCheckoutOpen(true)}
-                  className="px-5 py-2 rounded-full bg-[#2cecf7] text-[#02040a] hover:bg-[#20d8e2] font-black text-xs transition-all shadow-[0_4px_14px_rgba(44,236,247,0.35)] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-base">shopping_cart</span>
-                  <span>
-                    {design.isFree
-                      ? "Download Free"
-                      : `Purchase for ${design.currency === "BDT" ? "৳" : "$"}${design.price?.toLocaleString() || "3,900"}`}
-                  </span>
+                <button type="button" onClick={() => setIsCheckoutOpen(true)} className={`${dd.buy} h-[42px] px-5 text-sm !rounded-[14px]`}>
+                  <span className="material-symbols-outlined text-lg">shopping_cart</span>
+                  <span>{design.isFree ? "Download Free" : `Purchase for ${currencySymbol}${priceLabel}`}</span>
                 </button>
               </div>
             </section>
 
-            {/* ════════════════════ 3. MAIN CONTENT GRID (SHOWCASE CARD + COMMERCIAL LICENSE CARD) ════════════════════ */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* LEFT COLUMN: Main Showcase & Thumbnails Card (lg:col-span-8) */}
-              <div className="lg:col-span-8 space-y-4">
-                <div className="rounded-[32px] bg-white dark:bg-[#070e1a] p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 shadow-xl overflow-hidden space-y-4">
-                  {/* Dynamic Presentation Screen */}
-                  <div className="rounded-2xl overflow-hidden bg-black aspect-[16/10] sm:aspect-[16/9] w-full relative shadow-inner">
-                    {activeView === "preview" ? (
-                      <iframe
-                        src={embedVideoUrl}
-                        title={`${design.title} motion video showcase`}
-                        className="w-full h-full border-0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                      />
-                    ) : activeView === "desktop" ? (
-                      <div
-                        onClick={() => setLightboxImage(design.thumbnailUrl)}
-                        className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center"
-                        title="Click to inspect full resolution"
-                      >
-                        <img
-                          src={design.thumbnailUrl}
-                          alt={`${design.title} desktop layout`}
-                          className="w-full h-full object-cover"
+            {/* ════════════════════ 3. SHOWCASE + LICENSE ════════════════════ */}
+            <section id="design-showcase" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start scroll-mt-32">
+              <div data-reveal className={`${dd.reveal} lg:col-span-8 min-w-0`}>
+                <div className={dd.frame}>
+                  <div className={dd.frameInner}>
+                    <div className={dd.browserBar}>
+                      <div className={dd.dots} aria-hidden="true">
+                        <i style={{ background: "#fb7185" }} />
+                        <i style={{ background: "#fbbf24" }} />
+                        <i style={{ background: "#34d399" }} />
+                      </div>
+                      <div className={dd.urlPill}>
+                        <span className="material-symbols-outlined text-sm" style={{ color: "#10b981" }}>lock</span>
+                        <span className="truncate">{design.slug}.devenginehq.com · {activeViewLabel}</span>
+                      </div>
+                      <span className={`${dd.liveTag} hidden sm:inline-flex`}>LIVE</span>
+                    </div>
+
+                    <div key={activeView} className={`${dd.screen} aspect-[16/10] sm:aspect-[16/9] w-full`}>
+                      {activeView === "preview" ? (
+                        <iframe
+                          src={embedVideoUrl}
+                          title={`${design.title} motion video showcase`}
+                          className="w-full h-full border-0"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
                         />
-                      </div>
-                    ) : activeView === "tablet" ? (
-                      <div
-                        onClick={() => setLightboxImage(design.tabletScreenshot || design.thumbnailUrl)}
-                        className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center p-3 sm:p-6"
-                        title="Click to inspect tablet layout"
-                      >
-                        <div className="w-[88%] h-full rounded-2xl border-4 border-slate-800 bg-black overflow-hidden shadow-2xl">
-                          <img
-                            src={design.tabletScreenshot || design.thumbnailUrl}
-                            alt={`${design.title} tablet layout`}
-                            className="w-full h-full object-cover"
-                          />
+                      ) : activeView === "desktop" ? (
+                        <div onClick={() => setLightboxImage(design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center" title="Click to inspect full resolution">
+                          <img src={design.thumbnailUrl} alt={`${design.title} desktop layout`} className="w-full h-full object-cover" />
                         </div>
-                      </div>
-                    ) : activeView === "mobile" ? (
-                      <div
-                        onClick={() => setLightboxImage(design.mobileScreenshot || design.thumbnailUrl)}
-                        className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center p-3 sm:p-6"
-                        title="Click to inspect mobile responsive layout"
-                      >
-                        <div className="w-48 sm:w-56 h-full rounded-3xl border-4 border-slate-800 bg-black overflow-hidden shadow-2xl">
-                          <img
-                            src={design.mobileScreenshot || design.thumbnailUrl}
-                            alt={`${design.title} mobile layout`}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      /* Components & Tokens view */
-                      <div
-                        onClick={() =>
-                          setLightboxImage(
-                            design.tabletScreenshot ||
-                              (design.previewImages && design.previewImages[0]) ||
-                              design.thumbnailUrl
-                          )
-                        }
-                        className="w-full h-full cursor-zoom-in bg-slate-950 p-6 flex flex-col justify-between"
-                        title="Click to inspect design system tokens"
-                      >
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white text-xs">
-                            <strong className="block text-[#2cecf7]">Typography</strong>
-                            <span className="text-[11px] text-slate-400">Space Grotesk</span>
-                          </div>
-                          <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white text-xs">
-                            <strong className="block text-[#2cecf7]">Color Tokens</strong>
-                            <span className="text-[11px] text-slate-400">#2cecf7 Exact Brand</span>
-                          </div>
-                          <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white text-xs">
-                            <strong className="block text-[#2cecf7]">Motion</strong>
-                            <span className="text-[11px] text-slate-400">Framer Springs</span>
-                          </div>
-                          <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white text-xs">
-                            <strong className="block text-[#2cecf7]">Format</strong>
-                            <span className="text-[11px] text-slate-400">Next.js 14 + Figma</span>
+                      ) : activeView === "tablet" ? (
+                        <div onClick={() => setLightboxImage(design.tabletScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center p-3 sm:p-6" title="Click to inspect tablet layout">
+                          <div className="w-[88%] h-full rounded-2xl border-4 border-slate-700 bg-black overflow-hidden shadow-2xl">
+                            <img src={design.tabletScreenshot || design.thumbnailUrl} alt={`${design.title} tablet layout`} className="w-full h-full object-cover" />
                           </div>
                         </div>
-                        <div className="text-center text-xs text-slate-400">
-                          Click visual to open high-resolution design system tokens sheet
+                      ) : activeView === "mobile" ? (
+                        <div onClick={() => setLightboxImage(design.mobileScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center p-3 sm:p-6" title="Click to inspect mobile responsive layout">
+                          <div className="w-40 sm:w-56 h-full rounded-[28px] border-4 border-slate-700 bg-black overflow-hidden shadow-2xl">
+                            <img src={design.mobileScreenshot || design.thumbnailUrl} alt={`${design.title} mobile layout`} className="w-full h-full object-cover" />
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Sub Status Bar */}
-                  <div className="flex items-center justify-between text-xs px-1 text-slate-600 dark:text-slate-400 flex-wrap gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
-                        Interactive Motion Reel • 60FPS Micro-Interactions
-                      </span>
+                      ) : (
+                        <div
+                          onClick={() => setLightboxImage(design.tabletScreenshot || (design.previewImages && design.previewImages[0]) || design.thumbnailUrl)}
+                          className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-[#03121c] p-4 sm:p-6 flex flex-col justify-between"
+                          title="Click to inspect design system tokens"
+                        >
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {[
+                              { t: "Typography", v: "Space Grotesk", i: "text_fields" },
+                              { t: "Color Tokens", v: "#2cecf7 Exact Brand", i: "palette" },
+                              { t: "Motion", v: "Framer Springs", i: "animation" },
+                              { t: "Format", v: "Next.js 14 + Figma", i: "deployed_code" },
+                            ].map((tok) => (
+                              <div key={tok.t} className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-xs">
+                                <span className="material-symbols-outlined text-[#2cecf7] text-xl block mb-1">{tok.i}</span>
+                                <strong className="block text-[#2cecf7]">{tok.t}</strong>
+                                <span className="text-[11px] text-slate-400">{tok.v}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="text-center text-xs text-slate-400">Click visual to open high-resolution design system tokens sheet</div>
+                        </div>
+                      )}
                     </div>
-                    <div className="font-mono text-[11px] text-slate-500">
-                      Framer Motion &amp; Next.js
+
+                    <div className="flex items-center justify-between text-xs px-1 pt-4 flex-wrap gap-2" style={{ color: "var(--devengine-muted)" }}>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="font-bold" style={{ color: "var(--devengine-text)" }}>Interactive Motion Reel • 60FPS Micro-Interactions</span>
+                      </div>
+                      <span className="font-mono text-[11px]">Framer Motion &amp; Next.js</span>
                     </div>
-                  </div>
 
-                  {/* Thumbnails Row Matching Image */}
-                  <div className="flex items-center gap-3 pt-1 overflow-x-auto pb-1">
-                    {/* Thumb 1: Video poster */}
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("preview")}
-                      className={`w-20 sm:w-24 aspect-[16/10] rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                        activeView === "preview"
-                          ? "border-[#2cecf7] shadow-[0_0_12px_rgba(44,236,247,0.4)] scale-105"
-                          : "border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100"
-                      }`}
-                      title="Motion video reel"
-                    >
-                      <img
-                        src="https://images.unsplash.com/photo-1542385151-efd9000785a0?q=80&w=400&auto=format&fit=crop"
-                        alt="Video reel"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-
-                    {/* Thumb 2: Desktop layout */}
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("desktop")}
-                      className={`w-20 sm:w-24 aspect-[16/10] rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                        activeView === "desktop"
-                          ? "border-[#2cecf7] shadow-[0_0_12px_rgba(44,236,247,0.4)] scale-105"
-                          : "border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100"
-                      }`}
-                      title="Desktop layout"
-                    >
-                      <img
-                        src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=400&auto=format&fit=crop"
-                        alt="Dark dashboard"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-
-                    {/* Thumb 3: Light Hero layout */}
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("tablet")}
-                      className={`w-20 sm:w-24 aspect-[16/10] rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                        activeView === "tablet"
-                          ? "border-[#2cecf7] shadow-[0_0_12px_rgba(44,236,247,0.4)] scale-105"
-                          : "border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100"
-                      }`}
-                      title="Tablet layout"
-                    >
-                      <img
-                        src={design.thumbnailUrl}
-                        alt="Hero design"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-
-                    {/* Thumb 4: Mobile / Editorial layout */}
-                    <button
-                      type="button"
-                      onClick={() => setActiveView("mobile")}
-                      className={`w-20 sm:w-24 aspect-[16/10] rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                        activeView === "mobile"
-                          ? "border-[#2cecf7] shadow-[0_0_12px_rgba(44,236,247,0.4)] scale-105"
-                          : "border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100"
-                      }`}
-                      title="Mobile view"
-                    >
-                      <img
-                        src="https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=400&auto=format&fit=crop"
-                        alt="Editorial layout"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-
-                    {/* Thumb 5: +2 count card to open Lightbox */}
-                    <button
-                      type="button"
-                      onClick={() => setLightboxImage(design.thumbnailUrl)}
-                      className="w-20 sm:w-24 aspect-[16/10] rounded-xl bg-slate-100 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-300 font-bold text-sm shrink-0 hover:border-[#2cecf7] hover:text-[#008f9b] dark:hover:text-[#2cecf7] transition-all cursor-pointer"
-                      title="View all assets"
-                    >
-                      +2
-                    </button>
+                    <div className="flex items-center gap-3 pt-4 pb-1 overflow-x-auto">
+                      {[
+                        { view: "preview" as const, src: "https://images.unsplash.com/photo-1542385151-efd9000785a0?q=80&w=400&auto=format&fit=crop", label: "Motion reel" },
+                        { view: "desktop" as const, src: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=400&auto=format&fit=crop", label: "Desktop" },
+                        { view: "tablet" as const, src: design.thumbnailUrl, label: "Tablet" },
+                        { view: "mobile" as const, src: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=400&auto=format&fit=crop", label: "Mobile" },
+                      ].map((th) => (
+                        <button key={th.view} type="button" onClick={() => setActiveView(th.view)} className={`${dd.thumb} ${activeView === th.view ? dd.thumbActive : ""}`} title={th.label}>
+                          <img src={th.src} alt={th.label} />
+                          <span className={dd.thumbLabel}>{th.label}</span>
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setLightboxImage(design.thumbnailUrl)}
+                        className={`${dd.thumb} grid place-items-center font-black text-sm`}
+                        style={{ background: "var(--devengine-raised)", color: "var(--devengine-text)" }}
+                        title="View all assets"
+                      >
+                        <span className="flex flex-col items-center gap-0.5">
+                          <span className="material-symbols-outlined text-lg text-[#0891b2] dark:text-[#2cecf7]">photo_library</span>
+                          +2 more
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* RIGHT COLUMN: Elevated Commercial License Card (lg:col-span-4) */}
-              <div className="lg:col-span-4">
-                <div className="rounded-[32px] bg-white dark:bg-[#070e1a] p-6 sm:p-7 border border-slate-200/90 dark:border-slate-800 shadow-xl sticky top-28 space-y-5">
-                  {/* License Header */}
-                  <div className="flex items-center justify-between text-slate-900 dark:text-white">
-                    <div className="flex items-center gap-2 font-bold text-sm">
-                      <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-lg">
-                        verified_user
-                      </span>
-                      <span>Commercial License</span>
-                    </div>
-                    <span
-                      className="material-symbols-outlined text-slate-400 text-base cursor-help"
-                      title="Includes unlimited client & commercial production usage"
-                    >
-                      info
-                    </span>
-                  </div>
-
-                  {/* Price Row */}
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                      {design.currency === "BDT" ? "৳" : "$"}{design.price?.toLocaleString() || "3,900"}
-                    </span>
-                    {design.originalPrice && (
-                      <span className="text-slate-400 text-base line-through font-semibold">
-                        {design.currency === "BDT" ? "৳" : "$"}{design.originalPrice?.toLocaleString() || "4,900"}
-                      </span>
+              {/* License card */}
+              <aside data-reveal className={`${dd.reveal} lg:col-span-4 lg:sticky lg:top-28`} style={motionDelay(120)}>
+                <div className={dd.license}>
+                  <div className={dd.licenseInner}>
+                    {!design.isFree && savingsAmount > 0 && (
+                      <div className={dd.ribbon}>
+                        <span className="material-symbols-outlined">local_offer</span>
+                        Save {currencySymbol}{savingsAmount.toLocaleString()} today
+                      </div>
                     )}
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                      -{design.discountPercent || 20}%
-                    </span>
-                  </div>
+                    <div className="relative p-6 sm:p-7 space-y-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 font-extrabold text-sm" style={{ color: "var(--devengine-text)" }}>
+                          <span className="material-symbols-outlined text-[#0891b2] dark:text-[#2cecf7] text-xl">verified_user</span>
+                          Commercial License
+                        </div>
+                        <span className="material-symbols-outlined text-base cursor-help" style={{ color: "var(--devengine-muted)" }} title="Includes unlimited client & commercial production usage">info</span>
+                      </div>
 
-                  {/* Checklist */}
-                  <ul className="space-y-3 text-xs text-slate-700 dark:text-slate-300 font-medium">
-                    {[
-                      "Instant delivery after purchase",
-                      "Use in client & commercial projects",
-                      "Lifetime updates",
-                      "Free improvements & fixes",
-                      "Full documentation",
-                    ].map((item, idx) => (
-                      <li key={idx} className="flex items-center gap-2.5">
-                        <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-base shrink-0">
-                          check
-                        </span>
+                      <div>
+                        <div className="flex items-end gap-3 flex-wrap">
+                          <span className={dd.price}>{design.isFree ? "Free" : `${currencySymbol}${priceLabel}`}</span>
+                          {!design.isFree && design.originalPrice && (
+                            <span className="text-lg line-through font-semibold mb-1" style={{ color: "var(--devengine-muted)" }}>
+                              {currencySymbol}{design.originalPrice?.toLocaleString() || "4,900"}
+                            </span>
+                          )}
+                        </div>
+                        {!design.isFree && (
+                          <div className="mt-3 flex items-center gap-2 flex-wrap">
+                            <span className={dd.saveTag}>-{design.discountPercent || 20}% OFF</span>
+                            <span className="text-xs font-semibold" style={{ color: "var(--devengine-muted)" }}>One-time payment · no subscription</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <ul className="space-y-3.5">
+                        {[
+                          "Instant delivery after purchase",
+                          "Use in client & commercial projects",
+                          "Lifetime updates",
+                          "Free improvements & fixes",
+                          "Full documentation",
+                        ].map((item) => (
+                          <li key={item} className={dd.checkItem}>
+                            <span className={dd.checkIcon}><span className="material-symbols-outlined">check</span></span>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="space-y-3">
+                        <button type="button" onClick={() => setIsCheckoutOpen(true)} className={`${dd.buy} w-full h-14 text-base`}>
+                          <span className="material-symbols-outlined">shopping_cart</span>
+                          <span>{design.isFree ? "Download Free" : "Purchase & Instant Delivery"}</span>
+                          <span className={`material-symbols-outlined ${dd.buyArrow}`}>arrow_forward</span>
+                        </button>
+                        <button type="button" onClick={() => setIsBuildTogetherOpen(true)} className={`${dd.ghostBtn} w-full h-12 text-sm border`} style={{ borderColor: "var(--devengine-border)" }}>
+                          <span className="material-symbols-outlined text-lg">chat</span>
+                          Get in touch
+                        </button>
+                      </div>
+
+                      <div className={dd.trustGrid}>
+                        <div className={dd.trustCell}><span className="material-symbols-outlined">shield_lock</span>Secure payment</div>
+                        <div className={dd.trustCell}><span className="material-symbols-outlined">bolt</span>Instant access</div>
+                        <div className={dd.trustCell}><span className="material-symbols-outlined">support_agent</span>Direct support</div>
+                      </div>
+
+                      <div className={dd.payRow}>
+                        {["bKash", "Nagad", "Rocket", "Bank", "Card"].map((m) => (
+                          <span key={m} className={dd.payChip}>{m}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+            </section>
+
+            {/* ════════════════════ 4. OVERVIEW / INCLUDED / TECH ════════════════════ */}
+            <section className="mt-16 space-y-6">
+              <div data-reveal className={`${dd.reveal} ${dd.sectionHead}`}>
+                <div>
+                  <span className={dd.eyebrow}><span className="material-symbols-outlined text-base">inventory_2</span>Inside the package</span>
+                  <h2 className={`${dd.sectionTitle} mt-1`}>Everything you need to launch</h2>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ "--accent": "#2cecf7" } as React.CSSProperties}>
+                  <span className={dd.featureIcon}><span className="material-symbols-outlined">architecture</span></span>
+                  <h3 className="text-lg font-extrabold mb-2" style={{ color: "var(--devengine-text)" }}>Overview &amp; Architecture</h3>
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--devengine-muted)" }}>
+                    {design.fullDescription ||
+                      "A refined portfolio page for designers, photographers, and independent makers, with a clean layout, smooth interactions, and a modern, professional look."}
+                  </p>
+                </div>
+
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ ...motionDelay(100), "--accent": "#10b981" } as React.CSSProperties}>
+                  <span className={dd.featureIcon}><span className="material-symbols-outlined">redeem</span></span>
+                  <h3 className="text-lg font-extrabold mb-3" style={{ color: "var(--devengine-text)" }}>What&apos;s Included</h3>
+                  <ul className="space-y-2.5">
+                    {(design.whatsIncluded || [
+                      "Full Responsive Code (Next.js & React)",
+                      "Framer Motion Smooth Animations",
+                      "Figma Design System & Components",
+                      "Commercial Lifetime License",
+                      "Free Updates & Documentation",
+                    ]).map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm font-semibold" style={{ color: "var(--devengine-text)" }}>
+                        <span className="material-symbols-outlined text-lg shrink-0 text-emerald-500">check_circle</span>
                         <span>{item}</span>
                       </li>
                     ))}
                   </ul>
-
-                  {/* Action Buttons */}
-                  <div className="space-y-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsCheckoutOpen(true)}
-                      className="w-full py-3.5 rounded-2xl bg-[#2cecf7] text-[#02040a] hover:bg-[#20d8e2] font-black text-xs sm:text-sm transition-all shadow-[0_4px_16px_rgba(44,236,247,0.35)] flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-lg">shopping_cart</span>
-                      <span>Purchase &amp; Instant Delivery</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsBuildTogetherOpen(true)}
-                      className="w-full py-3 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[#2cecf7] bg-transparent text-slate-800 dark:text-slate-200 font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-base">chat</span>
-                      <span>Get in touch</span>
-                    </button>
-                  </div>
-
-                  {/* Trust Footer */}
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-center gap-5 text-[11px] text-slate-500 font-medium">
-                    <div className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-sm text-[#00a8b5] dark:text-[#2cecf7]">shield</span>
-                      <span>Secure payment</span>
-                    </div>
-                    <span>|</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-sm text-[#00a8b5] dark:text-[#2cecf7]">bolt</span>
-                      <span>Instant access</span>
-                    </div>
-                  </div>
                 </div>
-              </div>
-            </section>
 
-            {/* ════════════════════ 4. ARCHITECTURE, WHAT'S INCLUDED & TECHNOLOGIES CARD ════════════════════ */}
-            <section className="rounded-[32px] bg-white dark:bg-[#070e1a] p-6 sm:p-8 border border-slate-200/90 dark:border-slate-800 shadow-xl mt-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-              {/* Overview & Architecture */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
-                  <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-lg">architecture</span>
-                  <h4>Overview &amp; Architecture</h4>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {design.fullDescription ||
-                    "A refined portfolio page for designers, photographers, and independent makers, with a clean layout, smooth interactions, and a modern, professional look."}
-                </p>
-              </div>
-
-              {/* What's Included */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
-                  <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-lg">redeem</span>
-                  <h4>What's Included</h4>
-                </div>
-                <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300 font-medium">
-                  {(design.whatsIncluded || [
-                    "Full Responsive Code (Next.js & React)",
-                    "Framer Motion Smooth Animations",
-                    "Figma Design System & Components",
-                    "Commercial Lifetime License",
-                    "Free Updates & Documentation",
-                  ]).map((item, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-sm shrink-0">
-                        check_circle
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ ...motionDelay(200), "--accent": "#818cf8" } as React.CSSProperties}>
+                  <span className={dd.featureIcon}><span className="material-symbols-outlined">code</span></span>
+                  <h3 className="text-lg font-extrabold mb-3" style={{ color: "var(--devengine-text)" }}>Technologies</h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {[
+                      { name: "Next.js", icon: "N" },
+                      { name: "React", icon: "⚛" },
+                      { name: "TypeScript", icon: "TS" },
+                      { name: "CSS", icon: "3" },
+                    ].map((tech) => (
+                      <span key={tech.name} className={dd.techPill}>
+                        <span className="text-[#0891b2] dark:text-[#2cecf7] font-mono text-[11px]">{tech.icon}</span>
+                        {tech.name}
                       </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Technologies & Specs */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-slate-900 dark:text-white font-bold text-sm">
-                  <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-lg">code</span>
-                  <h4>Technologies</h4>
-                </div>
-
-                {/* Tech Pills */}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { name: "Next.js", icon: "N" },
-                    { name: "React", icon: "⚛" },
-                    { name: "TypeScript", icon: "TS" },
-                    { name: "CSS", icon: "3" },
-                  ].map((tech) => (
-                    <span
-                      key={tech.name}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-slate-200"
-                    >
-                      <span className="text-[#00a8b5] dark:text-[#2cecf7] font-mono text-[10px]">{tech.icon}</span>
-                      <span>{tech.name}</span>
-                    </span>
-                  ))}
-                </div>
-
-                {/* Metadata list */}
-                <div className="pt-2 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-                    <span className="text-slate-500">License:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">Commercial Lifetime</span>
+                    ))}
                   </div>
-                  <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-                    <span className="text-slate-500">Delivery:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">Protected Digital Delivery</span>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Support:</span>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">Included Direct</span>
-                  </div>
+                  <dl className="mt-5 space-y-2.5 text-sm">
+                    {[
+                      { k: "License", v: "Commercial Lifetime", c: "var(--devengine-text)" },
+                      { k: "Delivery", v: "Protected Digital Delivery", c: "var(--devengine-text)" },
+                      { k: "Support", v: "Included Direct", c: "#10b981" },
+                    ].map((row) => (
+                      <div key={row.k} className="flex justify-between gap-3 pb-2 border-b last:border-0" style={{ borderColor: "var(--devengine-border)" }}>
+                        <dt style={{ color: "var(--devengine-muted)" }}>{row.k}</dt>
+                        <dd className="font-bold text-right" style={{ color: row.c }}>{row.v}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
               </div>
             </section>
 
-            {/* ════════════════════ 5. CUSTOMIZATION / FULL-STACK TAKEOVER BANNER ════════════════════ */}
-            <section className="rounded-[28px] p-6 sm:p-7 border border-[#2cecf7]/30 bg-gradient-to-r from-[#2cecf7]/10 via-sky-500/5 to-transparent dark:from-[#0a2538] dark:to-[#071322] flex flex-col sm:flex-row items-center justify-between gap-5 shadow-lg mt-8">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#00bcd4] to-[#2cecf7] text-[#02040a] flex items-center justify-center font-mono font-black text-lg shadow-[0_4px_16px_rgba(44,236,247,0.35)] shrink-0">
-                  &lt;/&gt;
-                </div>
+            {/* ════════════════════ 5. CUSTOMIZATION BANNER ════════════════════ */}
+            <section data-reveal className={`${dd.reveal} ${dd.banner} mt-14 flex flex-col md:flex-row items-start md:items-center justify-between gap-6`}>
+              <div className="flex items-start sm:items-center gap-5 flex-col sm:flex-row">
+                <div className={dd.bannerCode}>&lt;/&gt;</div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    Need customization or full-stack takeover?
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    DevEngine engineers custom brand identities, high-conversion landing pages, and backend integrations.
-                  </p>
+                  <span className={`${dd.bannerKicker} text-xs font-extrabold tracking-[0.14em] uppercase`}>DevEngine Studio</span>
+                  <h3 className="text-xl sm:text-3xl font-black mt-1 leading-tight">Need customization or full-stack takeover?</h3>
+                  <p className="text-sm mt-2 max-w-xl">DevEngine engineers custom brand identities, high-conversion landing pages, and backend integrations.</p>
                 </div>
               </div>
-
-              <Link
-                href="/services"
-                className="px-6 py-2.5 rounded-full border border-[#2cecf7] bg-white/80 dark:bg-slate-900/80 text-slate-900 dark:text-[#2cecf7] hover:bg-[#2cecf7] hover:text-[#02040a] font-bold text-xs transition-all shadow-sm shrink-0 flex items-center gap-1.5"
-              >
-                <span>Hire DevEngine Studio</span>
-                <span className="material-symbols-outlined text-sm">arrow_outward</span>
+              <Link href="/services" className={dd.bannerBtn}>
+                Hire DevEngine Studio
+                <span className="material-symbols-outlined text-lg">arrow_outward</span>
               </Link>
             </section>
 
-            {/* ════════════════════ 6. CUSTOMER REVIEWS & RATINGS SECTION ════════════════════ */}
-            <section className="mt-12 space-y-6">
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-xl">chat</span>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
-                      Customer Reviews &amp; Ratings
-                    </h3>
-                    <p className="text-xs text-slate-500">Real feedback from verified purchasers</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl font-black text-slate-900 dark:text-white">5.0</span>
-                  <div className="flex text-amber-500 text-sm">★★★★★</div>
-                  <span className="text-xs text-slate-500 font-medium">({reviews.length || 5} reviews)</span>
+            {/* ════════════════════ 6. REVIEWS ════════════════════ */}
+            <section className="mt-16 space-y-6">
+              <div data-reveal className={`${dd.reveal} ${dd.sectionHead}`}>
+                <div>
+                  <span className={dd.eyebrow}><span className="material-symbols-outlined text-base">forum</span>Customer love</span>
+                  <h2 className={`${dd.sectionTitle} mt-1`}>Reviews &amp; ratings</h2>
+                  <p className="text-sm mt-1" style={{ color: "var(--devengine-muted)" }}>Real feedback from verified purchasers</p>
                 </div>
               </div>
 
-              {/* 2-Column Review Display */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left: Review Cards List (lg:col-span-7) */}
-                <div className="lg:col-span-7 space-y-4">
-                  {(reviews.length > 0
-                    ? reviews
-                    : [
-                        {
-                          id: "rev_demo",
-                          customerName: "Liam Vance",
-                          rating: 5,
-                          comment:
-                            "Minimal, gorgeous typography, and the dark mode switch is pure elegance. Client inquiries jumped by 40% after re-launching with Framefolio.",
-                          createdAt: "2026-02-12T11:00:00.000Z",
-                        },
-                      ]
-                  ).map((rev, idx) => (
-                    <div
-                      key={rev.id || idx}
-                      className="rounded-2xl bg-white dark:bg-[#070e1a] p-5 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-xs text-slate-900 dark:text-white shrink-0">
-                            {rev.customerName ? rev.customerName.slice(0, 2).toUpperCase() : "LV"}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-900 dark:text-white">
-                                {rev.customerName || "Liam Vance"}
-                              </span>
-                              <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                Verified Purchase
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex text-amber-500 text-xs">
-                          {"★".repeat(rev.rating || 5)}
-                          {"☆".repeat(5 - (rev.rating || 5))}
-                        </div>
-                      </div>
-
-                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{rev.comment}</p>
-
-                      <span className="text-[11px] text-slate-400 block font-mono">
-                        {new Date(rev.createdAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </span>
+                <div data-reveal className={`${dd.reveal} lg:col-span-4 ${dd.ratingCard} ${dd.surface} lg:sticky lg:top-28`}>
+                  <div className="flex items-end gap-3">
+                    <span className={dd.bigRating}>{averageRating}</span>
+                    <div className="pb-1.5">
+                      <div className={`${dd.stars} text-lg`}>★★★★★</div>
+                      <span className="text-xs font-semibold" style={{ color: "var(--devengine-muted)" }}>{reviews.length || 5} reviews</span>
                     </div>
-                  ))}
+                  </div>
+                  <div className="mt-5 space-y-2.5">
+                    {ratingBreakdown.map((row, i) => (
+                      <div key={row.star} className={dd.barRow}>
+                        <span>{row.star}★</span>
+                        <div className={dd.bar}><div className={dd.barFill} style={{ width: `${row.percent}%`, animationDelay: `${i * 90}ms` }} /></div>
+                        <span className="text-right">{row.count}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Right: Write a Customer Review Card (lg:col-span-5) */}
-                <div className="lg:col-span-5">
-                  <form
-                    onSubmit={handleSubmitReview}
-                    className="rounded-2xl bg-white dark:bg-[#070e1a] p-5 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-3"
-                  >
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                      Write a Customer Review
-                    </h4>
+                <div className="lg:col-span-8 space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(reviews.length > 0
+                      ? reviews
+                      : [
+                          {
+                            id: "rev_demo",
+                            customerName: "Liam Vance",
+                            rating: 5,
+                            comment:
+                              "Minimal, gorgeous typography, and the dark mode switch is pure elegance. Client inquiries jumped by 40% after re-launching with Framefolio.",
+                            createdAt: "2026-02-12T11:00:00.000Z",
+                          },
+                        ]
+                    ).map((rev, idx) => (
+                      <article key={rev.id || idx} data-reveal className={`${dd.reveal} ${dd.reviewCard} ${dd.surface}`} style={motionDelay(Math.min(idx, 5) * 90)}>
+                        <span className={dd.quote} aria-hidden="true">&ldquo;</span>
+                        <div className="flex items-center gap-3">
+                          <span className={dd.reviewAvatar} style={{ background: AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length] }}>
+                            {rev.customerName ? rev.customerName.slice(0, 2).toUpperCase() : "LV"}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="block text-sm font-extrabold truncate" style={{ color: "var(--devengine-text)" }}>{rev.customerName || "Liam Vance"}</span>
+                            <span className={dd.verified}><span className="material-symbols-outlined">verified</span>Verified Purchase</span>
+                          </div>
+                        </div>
+                        <div className={`${dd.stars} text-sm mt-3`}>
+                          {"★".repeat(rev.rating || 5)}
+                          <span className="opacity-30">{"★".repeat(5 - (rev.rating || 5))}</span>
+                        </div>
+                        <p className="text-sm leading-relaxed mt-2" style={{ color: "var(--devengine-text)" }}>{rev.comment}</p>
+                        <span className="text-xs block mt-3 font-medium" style={{ color: "var(--devengine-muted)" }}>
+                          {new Date(rev.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </span>
+                      </article>
+                    ))}
+                  </div>
 
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-slate-500">Your Rating</span>
-                      <div className="flex gap-1">
+                  <form data-reveal onSubmit={handleSubmitReview} className={`${dd.reveal} ${dd.reviewCard} ${dd.surface} space-y-4`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-base font-extrabold" style={{ color: "var(--devengine-text)" }}>Write a customer review</h3>
+                      <div className="flex items-center gap-1" role="radiogroup" aria-label="Your rating">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
                             key={star}
                             type="button"
+                            role="radio"
+                            aria-checked={star === reviewRating}
+                            aria-label={`${star} star${star > 1 ? "s" : ""}`}
                             onClick={() => setReviewRating(star)}
-                            className={`text-base transition-colors cursor-pointer ${
-                              star <= reviewRating ? "text-amber-500" : "text-slate-300 dark:text-slate-700"
-                            }`}
+                            className={`${dd.starBtn} ${star <= reviewRating ? "text-amber-500" : "text-slate-300 dark:text-slate-700"}`}
                           >
                             ★
                           </button>
                         ))}
                       </div>
                     </div>
-
                     <textarea
-                      rows={3}
+                      rows={4}
                       placeholder="Share your feedback on the layout, responsiveness, animations, and code quality..."
                       value={reviewComment}
                       onChange={(e) => setReviewComment(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#2cecf7]"
+                      className={dd.field}
                     />
-
                     <button
                       type="submit"
                       disabled={submittingReview || !reviewComment.trim()}
-                      className="w-full py-2.5 rounded-xl bg-[#2cecf7] text-[#02040a] font-bold text-xs hover:bg-[#20d8e2] transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+                      className="w-full sm:w-auto sm:px-8 h-12 rounded-2xl bg-[#2cecf7] text-[#02040a] font-black text-sm hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:hover:translate-y-0 cursor-pointer shadow-[0_10px_26px_-10px_rgba(44,236,247,0.8)] inline-flex items-center justify-center gap-2"
                     >
+                      <span className="material-symbols-outlined text-lg">send</span>
                       {submittingReview ? "Submitting..." : "Submit Review"}
                     </button>
                   </form>
@@ -1423,50 +1288,31 @@ export default function DesignDetail() {
               </div>
             </section>
 
-            {/* ════════════════════ 7. MORE BY DEVENGINE HQ SECTION ════════════════════ */}
-            <section className="mt-14 space-y-6">
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#00a8b5] dark:text-[#2cecf7] text-xl">layers</span>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
-                      More by DevEngine HQ
-                    </h3>
-                    <p className="text-xs text-slate-500">Explore other high-performance landing pages.</p>
-                  </div>
+            {/* ════════════════════ 7. MORE BY DEVENGINE HQ ════════════════════ */}
+            <section className="mt-16 space-y-6">
+              <div data-reveal className={`${dd.reveal} ${dd.sectionHead}`}>
+                <div>
+                  <span className={dd.eyebrow}><span className="material-symbols-outlined text-base">layers</span>More by DevEngine HQ</span>
+                  <h2 className={`${dd.sectionTitle} mt-1`}>You might also love</h2>
                 </div>
-
-                <Link
-                  href="/landing-page-designs"
-                  className="text-xs font-bold text-[#00a8b5] dark:text-[#2cecf7] hover:underline flex items-center gap-1"
-                >
-                  <span>View All Designs</span>
-                  <span>→</span>
+                <Link href="/landing-page-designs" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-extrabold border hover:border-[#2cecf7] transition-colors" style={{ borderColor: "var(--devengine-border)", color: "var(--devengine-text)" }}>
+                  View all designs
+                  <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
               </div>
 
-              {/* 3 Signature Cards Grid Matching Reference */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {relatedDesigns.map((rel) => (
-                  <div
-                    key={rel.id}
-                    className="rounded-3xl bg-white dark:bg-[#070e1a] border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col group"
-                  >
-                    {/* Thumbnail with pills */}
+                {relatedDesigns.map((rel, relIdx) => (
+                  <div key={rel.id} data-reveal className={`${dd.reveal} ${dd.relCard} ${dd.surface}`} style={motionDelay(relIdx * 100)}>
                     <div className="relative aspect-[16/10] bg-slate-900 overflow-hidden">
                       <Link href={`/landing-page-designs/${rel.slug}`} className="block w-full h-full">
-                        <img
-                          src={rel.thumbnailUrl}
-                          alt={rel.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          loading="lazy"
-                        />
+                        <img src={rel.thumbnailUrl} alt={rel.title} className="w-full h-full object-cover" loading="lazy" />
+                        <span className={dd.relOverlay}>
+                          <span className={dd.relCta}>View design<span className="material-symbols-outlined text-base">arrow_forward</span></span>
+                        </span>
                       </Link>
-
-                      {/* Top badges */}
                       <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#02040a]/70 backdrop-blur-md text-[#2cecf7] border border-white/10">
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#02040a]/70 backdrop-blur-md text-[#2cecf7] border border-white/10">
                           {rel.categoryName || rel.category}
                         </span>
                         <button
@@ -1482,51 +1328,35 @@ export default function DesignDetail() {
                             }
                             const saved = await toggleFavoriteDesign(rel.id, activeUid);
                             if (saved) {
-                              setFavSuccessPopup({
-                                isOpen: true,
-                                designTitle: rel.title,
-                                designSlug: rel.slug,
-                              });
+                              setFavSuccessPopup({ isOpen: true, designTitle: rel.title, designSlug: rel.slug });
                             } else {
                               showToast("Removed from favorites.");
                             }
                           }}
-                          className="w-7 h-7 rounded-full bg-white/90 dark:bg-[#02040a]/80 backdrop-blur-md flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-rose-500 pointer-events-auto transition-colors cursor-pointer active:scale-125"
+                          className="w-9 h-9 rounded-full bg-white/90 dark:bg-[#02040a]/80 backdrop-blur-md flex items-center justify-center text-slate-700 dark:text-slate-200 hover:text-rose-500 pointer-events-auto transition-all cursor-pointer hover:scale-110 active:scale-125"
+                          aria-label={`Save ${rel.title}`}
                         >
-                          <span className="material-symbols-outlined text-sm">favorite_border</span>
+                          <span className="material-symbols-outlined text-base">favorite_border</span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Content */}
-                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                       <div>
                         <Link href={`/landing-page-designs/${rel.slug}`}>
-                          <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#00a8b5] dark:group-hover:text-[#2cecf7] transition-colors">
-                            {rel.title}
-                          </h4>
+                          <h4 className="font-extrabold text-lg hover:text-[#0891b2] dark:hover:text-[#2cecf7] transition-colors" style={{ color: "var(--devengine-text)" }}>{rel.title}</h4>
                         </Link>
-                        <p className="text-xs text-slate-500 line-clamp-2 mt-1 leading-relaxed">
-                          {rel.shortDescription}
-                        </p>
+                        <p className="text-sm line-clamp-2 mt-1 leading-relaxed" style={{ color: "var(--devengine-muted)" }}>{rel.shortDescription}</p>
                       </div>
-
-                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                      <div className="pt-3 border-t flex items-center justify-between text-xs" style={{ borderColor: "var(--devengine-border)" }}>
                         <div className="flex items-center gap-1.5">
-                          <div className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center text-[9px] font-bold">
-                            DE
-                          </div>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
-                            DevEngine HQ
-                          </span>
-                          <span className="w-3.5 h-3.5 rounded-full bg-[#2cecf7] text-[#02040a] flex items-center justify-center text-[8px] font-black">
-                            ✓
-                          </span>
+                          <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#2cecf7] to-[#a5f3fc] text-[#02040a] flex items-center justify-center text-[9px] font-black">DE</span>
+                          <span className="font-bold text-[12px]" style={{ color: "var(--devengine-text)" }}>DevEngine HQ</span>
+                          <span className="material-symbols-outlined text-[15px] text-[#0ea5e9] dark:text-[#2cecf7]">verified</span>
                         </div>
-
-                        <div className="flex items-center gap-2 font-mono">
-                          <span className="text-amber-500 text-[11px]">★ {rel.rating || "4.8"}</span>
-                          <span className="font-bold text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-amber-500 text-[12px] font-bold">★ {rel.rating || "4.8"}</span>
+                          <span className="font-black text-base" style={{ color: "var(--devengine-text)" }}>
                             {rel.currency === "BDT" ? "৳" : "$"}{rel.price?.toLocaleString() || "4,900"}
                           </span>
                         </div>
@@ -1538,6 +1368,18 @@ export default function DesignDetail() {
             </section>
           </div>
         </main>
+
+        {/* Mobile sticky purchase bar */}
+        <div className={`${dd.mobileBar} ${dd.glass}`} data-show={showMobileBar}>
+          <div className="min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--devengine-muted)" }}>Commercial license</span>
+            <span className="block text-xl font-black leading-tight" style={{ color: "var(--devengine-text)" }}>{design.isFree ? "Free" : `${currencySymbol}${priceLabel}`}</span>
+          </div>
+          <button type="button" onClick={() => setIsCheckoutOpen(true)} className={`${dd.buy} h-12 px-5 text-sm`}>
+            <span className="material-symbols-outlined text-lg">shopping_cart</span>
+            {design.isFree ? "Download" : "Buy now"}
+          </button>
+        </div>
 
         <LandingFooter />
 

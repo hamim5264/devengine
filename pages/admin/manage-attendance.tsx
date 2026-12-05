@@ -121,6 +121,14 @@ export default function ManageAttendancePage() {
     return () => unsub();
   }, [router, selectedDate, loadData]);
 
+  useEffect(() => {
+    if (!router.isReady) return;
+    const date = typeof router.query.date === "string" ? router.query.date : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setSelectedDate((currentDate) => currentDate === date ? currentDate : date);
+    }
+  }, [router.isReady, router.query.date]);
+
   // Load heatmap when selected staff changes
   useEffect(() => {
     if (!selectedStaffForHeatmap) return;

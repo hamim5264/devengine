@@ -30,6 +30,11 @@ const CHAT_THEMES: { value: ChatBackground; name: string; tag: string }[] = [
   { value: 'stars', name: 'Cosmic Stars', tag: 'Constellation' },
   { value: 'topo', name: 'Topo Waves', tag: 'Contour flow' },
   { value: 'nebula', name: 'Deep Space', tag: 'Galaxy nebula' },
+  { value: 'sunset', name: 'Sunset Glow', tag: 'Warm horizon' },
+  { value: 'ocean', name: 'Ocean Waves', tag: 'Rolling tide' },
+  { value: 'forest', name: 'Emerald Forest', tag: 'Fresh canopy' },
+  { value: 'sakura', name: 'Sakura Bloom', tag: 'Soft petals' },
+  { value: 'carbon', name: 'Carbon Fiber', tag: 'Woven texture' },
   { value: 'paper', name: 'Parchment', tag: 'Warm texture' },
   { value: 'calm', name: 'Minimal Calm', tag: 'Pure clean' },
 ];
@@ -239,18 +244,21 @@ export default function Messaging({ onError }: { onError: (e: string) => void })
     setComposerAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
-  const lastMessageId = messages[messages.length - 1]?.id;
   const lastMessageAt = messages[messages.length - 1]?.createdAt;
+  // The conversation timestamp is the source used by the unread badge. Prefer it
+  // so opening a chat clears its unread state immediately, even before messages
+  // finish loading, and so both values are compared on the same timeline.
+  const latestReadAt = selected?.lastMessageAt || lastMessageAt;
   useLayoutEffect(() => {
     const scroll = scrollRef.current; if (!scroll) return;
     if (oldHeight.current) { scroll.scrollTop += scroll.scrollHeight - oldHeight.current; oldHeight.current = 0; }
     else if (atBottom.current || messages[messages.length - 1]?.senderId === state.uid) scroll.scrollTop = scroll.scrollHeight;
   }, [messages, state.uid]);
   useEffect(() => {
-    if (!selectedId || !lastMessageId || !state.uid) return;
-    const read = () => { if (document.visibilityState === 'visible') void markChatRead(state.uid, selectedId, lastMessageAt!).catch(() => onError('Your read status could not be saved.')); };
+    if (!selectedId || !latestReadAt || !state.uid) return;
+    const read = () => { if (document.visibilityState === 'visible') void markChatRead(state.uid, selectedId, latestReadAt).catch(() => onError('Your read status could not be saved.')); };
     read(); document.addEventListener('visibilitychange', read); return () => document.removeEventListener('visibilitychange', read);
-  }, [selectedId, lastMessageId, lastMessageAt, state.uid, onError]);
+  }, [selectedId, latestReadAt, state.uid, onError]);
   useEffect(() => {
     if (!selectedId || !state.me || !maySend) return;
     const now = Date.now();

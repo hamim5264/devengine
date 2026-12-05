@@ -127,7 +127,7 @@ button.personRow:hover { background:var(--devengine-soft); border-color:#2cecf7;
 .toast strong { color:var(--devengine-text); font-size:15px; }
 .toast a>span { color:var(--devengine-muted); font-size:13px; overflow-wrap:anywhere; }
 .toast button { color:var(--devengine-muted); font-size:24px; line-height:1; border:0; background:none; }
-.messaging { display:grid; grid-template-columns:300px minmax(0,1fr); height:clamp(570px,calc(100svh - 250px),900px); min-height:0; border:1px solid var(--devengine-border); background:var(--devengine-surface); border-radius:25px; overflow:hidden; box-shadow:var(--devengine-surface-shadow); }
+.messaging { display:grid; grid-template-columns:300px minmax(0,1fr); height:clamp(520px,calc(100dvh - 410px),740px); min-height:0; border:1px solid var(--devengine-border); background:var(--devengine-surface); border-radius:25px; overflow:hidden; box-shadow:var(--devengine-surface-shadow); }
 .chatSidebar { display:flex; flex-direction:column; min-height:0; min-width:0; border-right:1px solid var(--devengine-border); padding:20px 14px 0; gap:15px; background:var(--devengine-surface); }
 .chatSidebarHeading { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:2px 4px; }
 .chatSidebarHeading h2 { font-size:23px; }
@@ -151,13 +151,13 @@ button.personRow:hover { background:var(--devengine-soft); border-color:#2cecf7;
 .listEmpty { text-align:center; padding:30px 10px; color:var(--devengine-muted); font-size:14px; }
 .listEmpty>:global(.material-symbols-outlined) { color:#2cecf7; font-size:34px; }
 .listEmpty p { margin:12px 0 18px; }
-.chatMain { display:flex; flex-direction:column; min-width:0; min-height:0; position:relative; }
+.chatMain { display:flex; flex-direction:column; min-width:0; min-height:0; height:100%; position:relative; overflow:hidden; }
 .chatTopbar { display:flex; align-items:center; gap:12px; padding:17px 22px; border-bottom:1px solid var(--devengine-border); background:var(--devengine-surface); flex:none; }
 .chatIdentity { flex:1; min-width:0; }
 .chatIdentity h2 { font-size:19px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chatIdentity p { font-size:13px; color:var(--devengine-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mobileBack { display:none; }
-.messageArea { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; position:relative; isolation:isolate; background:var(--devengine-page); }
+.messageArea { flex:1 1 0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scrollbar-gutter:stable; scrollbar-width:thin; position:relative; isolation:isolate; contain:layout paint; background:var(--devengine-page); }
 .messageArea::-webkit-scrollbar { width:6px; }
 .messageArea::-webkit-scrollbar-track { background:transparent; margin-block:12px; }
 .messageArea::-webkit-scrollbar-thumb { background:var(--devengine-border, rgba(148,163,184,0.4)); border-radius:9999px; border:1px solid transparent; background-clip:padding-box; }
@@ -207,7 +207,51 @@ button.personRow:hover { background:var(--devengine-soft); border-color:#2cecf7;
     radial-gradient(circle, #2cecf766 1px, transparent 1.6px);
   background-size: 100% 100%, 100% 100%, 100% 100%, 42px 42px;
 }
-.messageCanvas { padding:18px 25px 25px; min-height:100%; }
+.messageArea[data-background=sunset], .themePreview[data-background=sunset] {
+  background-image:
+    radial-gradient(ellipse at 50% 115%, rgba(251, 146, 60, 0.28), transparent 60%),
+    radial-gradient(ellipse at 15% 100%, rgba(244, 63, 94, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, transparent 45%, rgba(251, 191, 36, 0.1) 100%);
+  background-size: 100% 100%;
+}
+
+.messageArea[data-background=ocean], .themePreview[data-background=ocean] {
+  background-image:
+    radial-gradient(ellipse at 50% 0, rgba(14, 165, 233, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 30% at 50% 100%, transparent 70%, rgba(44, 236, 247, 0.12) 72%, transparent 76%),
+    radial-gradient(ellipse 60% 30% at 0 100%, transparent 70%, rgba(14, 165, 233, 0.12) 72%, transparent 76%),
+    radial-gradient(ellipse 60% 30% at 100% 100%, transparent 70%, rgba(14, 165, 233, 0.12) 72%, transparent 76%);
+  background-size: 100% 100%, 120px 40px, 120px 40px, 120px 40px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+}
+
+.messageArea[data-background=forest], .themePreview[data-background=forest] {
+  background-image:
+    radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.2), transparent 50%),
+    radial-gradient(circle at 10% 90%, rgba(132, 204, 22, 0.14), transparent 55%),
+    repeating-linear-gradient(135deg, transparent 0, transparent 22px, rgba(16, 185, 129, 0.06) 22px, rgba(16, 185, 129, 0.06) 24px);
+  background-size: 100% 100%;
+}
+
+.messageArea[data-background=sakura], .themePreview[data-background=sakura] {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(244, 114, 182, 0.16), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(251, 207, 232, 0.14), transparent 50%),
+    radial-gradient(ellipse 5px 3px at 50% 50%, rgba(244, 114, 182, 0.45), transparent 100%),
+    radial-gradient(ellipse 3px 5px at 50% 50%, rgba(249, 168, 212, 0.4), transparent 100%);
+  background-size: 100% 100%, 100% 100%, 58px 58px, 91px 91px;
+  background-position: 0 0, 0 0, 0 0, 29px 41px;
+}
+
+.messageArea[data-background=carbon], .themePreview[data-background=carbon] {
+  background-image:
+    radial-gradient(ellipse at 50% 0, rgba(44, 236, 247, 0.1), transparent 60%),
+    linear-gradient(45deg, rgba(127, 127, 127, 0.1) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.1) 75%),
+    linear-gradient(45deg, rgba(127, 127, 127, 0.1) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.1) 75%);
+  background-size: 100% 100%, 12px 12px, 12px 12px;
+  background-position: 0 0, 0 0, 6px 6px;
+}
+.messageCanvas { min-height:100%; padding:18px 25px 25px; }
 .conversationStart { margin:40px auto; text-align:center; max-width:320px; color:var(--devengine-muted); }
 .conversationStart>:global(.material-symbols-outlined) { color:#2cecf7; font-size:40px; margin-bottom:15px; }
 .conversationStart h3 { color:var(--devengine-text); font-size:21px; }
@@ -342,7 +386,7 @@ button.personRow:hover { background:var(--devengine-soft); border-color:#2cecf7;
 @keyframes aurora { from { background-position:0 0; } to { background-position:100% 100%; } }
 @keyframes typing { 0%,70%,100% { transform:translateY(0); opacity:.4; } 35% { transform:translateY(-3px); opacity:1; } }
 @media(max-width:1100px) { .messaging { grid-template-columns:250px minmax(0,1fr); }.messageCanvas { padding:14px 17px 20px; }.messageBubble { max-width:88%; }.shortcutGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:760px) { .page { padding:18px 14px 28px; }.tabs { gap:7px; padding:17px 0 21px; }.tabs a { flex:1 1 calc(50% - 7px); font-size:13px; padding:8px; }.messaging { display:flex; height:calc(100svh - 225px); min-height:470px; max-height:850px; border-radius:20px; }.chatSidebar { width:100%; border-right:0; }.chatMain { display:none; width:100%; }.messaging[data-chat-open] .chatSidebar { display:none; }.messaging[data-chat-open] .chatMain { display:flex; }.mobileBack { display:flex; min-width:34px; width:34px; height:34px; min-height:34px; }.chatTopbar { padding:12px; gap:9px; }.chatIdentity h2 { font-size:16px; }.chatIdentity p { font-size:11px; }.chatTopbar>.avatar { width:35px; height:35px; border-radius:12px; }.messageCanvas { padding:8px 10px 16px; }.messageBubble { max-width:89%; padding:5px 10px; }.messageText { font-size:13.5px; }.composer { padding:0 12px 12px; }.composerHint { font-size:9px; }.memberPicker { grid-template-columns:1fr; }.personRow>.cardActions { width:100%; margin-top:5px; }.noticeBody,.noticeExcerpt { font-size:16px; }.notification { padding:17px 14px; gap:11px; }.notification strong { font-size:15px; }.notification p { font-size:14px; }.notification .iconTile { width:36px; height:36px; border-radius:12px; }.toolbar { gap:12px; }.toolbar>.primary { flex:1; }.page time { font-size:11px; }.toast { right:16px; top:85px; } }
+@media(max-width:760px) { .page { padding:18px 14px 28px; }.tabs { gap:7px; padding:17px 0 21px; }.tabs a { flex:1 1 calc(50% - 7px); font-size:13px; padding:8px; }.messaging { display:flex; height:calc(100dvh - 225px); min-height:470px; max-height:760px; border-radius:20px; }.chatSidebar { width:100%; border-right:0; }.chatMain { display:none; width:100%; }.messaging[data-chat-open] .chatSidebar { display:none; }.messaging[data-chat-open] .chatMain { display:flex; }.mobileBack { display:flex; min-width:34px; width:34px; height:34px; min-height:34px; }.chatTopbar { padding:12px; gap:9px; }.chatIdentity h2 { font-size:16px; }.chatIdentity p { font-size:11px; }.chatTopbar>.avatar { width:35px; height:35px; border-radius:12px; }.messageCanvas { padding:8px 10px 16px; }.messageBubble { max-width:89%; padding:5px 10px; }.messageText { font-size:13.5px; }.composer { padding:0 12px 12px; }.composerHint { font-size:9px; }.memberPicker { grid-template-columns:1fr; }.personRow>.cardActions { width:100%; margin-top:5px; }.noticeBody,.noticeExcerpt { font-size:16px; }.notification { padding:17px 14px; gap:11px; }.notification strong { font-size:15px; }.notification p { font-size:14px; }.notification .iconTile { width:36px; height:36px; border-radius:12px; }.toolbar { gap:12px; }.toolbar>.primary { flex:1; }.page time { font-size:11px; }.toast { right:16px; top:85px; } }
 @media(max-width:420px) { .headerTools { gap:4px; }.headerButton { width:31px; height:31px; }.headerButton :global(.material-symbols-outlined) { font-size:18px; }.shortcut { padding:13px 11px; }.shortcut strong { font-size:14px; }.shortcut small { font-size:11px; }.dashboard { padding:16px; }.notification>:global(.material-symbols-outlined) { display:none; }.imagePicker>.avatar { display:none; }.chatTopbar .iconButton { width:34px; min-width:34px; }.cardActions { gap:8px; }.button,.primary { font-size:14px; padding:10px 13px; } }
 @media(prefers-reduced-motion:reduce) { .page,.toast,.messageArea,.typingDots i { animation:none!important; }.page *,.shortcut,.headerButton { transition:none!important; scroll-behavior:auto!important; } }
 

@@ -103,19 +103,58 @@ export function BlogCard({ post, compact = false, headingLevel = "h2" }: { post:
       case "luxe":
         layoutClass = styles.blogLuxe;
         break;
+      case "glass":
+        layoutClass = styles.blogGlass;
+        break;
+      case "polaroid":
+        layoutClass = styles.blogPolaroid;
+        break;
+      case "bento":
+        layoutClass = styles.blogBento;
+        break;
+      case "neon":
+        layoutClass = styles.blogNeon;
+        break;
+      case "magazine":
+        layoutClass = styles.blogMagazine;
+        break;
+      case "timeline":
+        layoutClass = styles.blogTimeline;
+        break;
+      case "stack":
+        layoutClass = styles.blogStack;
+        break;
+      case "prism":
+        layoutClass = styles.blogPrism;
+        break;
+      case "orbit":
+        layoutClass = styles.blogOrbit;
+        break;
+      case "billboard":
+        layoutClass = styles.blogBillboard;
+        break;
       default:
         layoutClass = "";
         break;
     }
   }
 
-  const isOverlay = !compact && (post.gridSpan === "overlay" || post.gridSpan === "horizon");
+  const isOverlay = !compact && ["overlay", "horizon", "magazine", "billboard"].includes(post.gridSpan);
+  const isTimeline = !compact && !featured && post.gridSpan === "timeline";
+  const timelineDate = isTimeline ? new Date(post.publishedAt || post.createdAt) : null;
+  const hasTimelineDate = timelineDate !== null && !Number.isNaN(timelineDate.getTime());
   const isSpotlight = !compact && post.gridSpan === "spotlight";
   const isStrip = !compact && (post.gridSpan === "strip" || post.gridSpan === "ticker");
   const isMini = !compact && post.gridSpan === "compact";
 
   return (
     <article className={`${styles.blogCard} ${layoutClass}`}>
+      {isTimeline && (
+        <time className={styles.timelineDate} dateTime={hasTimelineDate ? timelineDate!.toISOString() : undefined}>
+          <strong>{hasTimelineDate ? timelineDate!.getDate() : "•"}</strong>
+          <span>{hasTimelineDate ? timelineDate!.toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "Update"}</span>
+        </time>
+      )}
       <Link className={styles.coverLink} href={`/blog/${post.slug}`} tabIndex={-1} aria-hidden="true">
         <CommunityImage src={post.coverImage} alt="" priority={featured || post.gridSpan === "hero" || post.gridSpan === "quad"} />
       </Link>

@@ -45,7 +45,11 @@ import {
 const ADMIN_EMAIL =
   process.env.NEXT_PUBLIC_ADMIN_EMAIL || "hamim.leon@gmail.com";
 
-const GRID_SPANS: { id: GridSpanType; label: string; tag: string; icon: string }[] = Object.values(GRID_SPAN_CONFIG).map((style) => ({ id: style.id, label: style.label, tag: style.tag, icon: style.icon }));
+const GRID_SPANS: { id: GridSpanType; label: string; tag: string; icon: string }[] = Object.values(GRID_SPAN_CONFIG).map((style) => ({ id: style.id, label: style.isNew ? `${style.label} · NEW` : style.label, tag: style.tag, icon: style.icon }));
+const GRID_STYLE_COUNT = Object.keys(GRID_SPAN_CONFIG).length;
+const NEW_GRID_STYLE_COUNT = Object.values(GRID_SPAN_CONFIG).filter((style) => style.isNew).length;
+// Newest collection first so it is easy to discover in the picker.
+const ORDERED_GRID_STYLES = [...Object.values(GRID_SPAN_CONFIG)].sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
 
 const EMPTY_FORM: Omit<BlogPost, "id" | "createdAt" | "updatedAt"> = {
   slug: "",
@@ -126,6 +130,16 @@ function PublicGridStylePreview({ info }: { info: GridSpanInfo }) {
     casefile: "linear-gradient(135deg, #22d3ee 0%, #2563eb 45%, #4338ca 100%)",
     horizon: "linear-gradient(135deg, #14b8a6 0%, #0ea5e9 46%, #312e81 100%)",
     luxe: "linear-gradient(135deg, #f472b6 0%, #a855f7 48%, #2cecf7 100%)",
+    glass: "linear-gradient(135deg, #67e8f9 0%, #3b82f6 50%, #9333ea 100%)",
+    polaroid: "linear-gradient(135deg, #fde68a 0%, #fb923c 50%, #db2777 100%)",
+    bento: "linear-gradient(135deg, #34d399 0%, #10b981 45%, #0f766e 100%)",
+    neon: "linear-gradient(135deg, #1f2937 0%, #374151 50%, #111827 100%)",
+    magazine: "linear-gradient(160deg, #f0abfc 0%, #c026d3 45%, #1e1b4b 100%)",
+    timeline: "linear-gradient(135deg, #7dd3fc 0%, #0284c7 50%, #1e3a8a 100%)",
+    stack: "linear-gradient(135deg, #c4b5fd 0%, #7c3aed 50%, #312e81 100%)",
+    prism: "linear-gradient(135deg, #2cecf7 0%, #a5b4fc 50%, #f9a8d4 100%)",
+    orbit: "linear-gradient(135deg, #5eead4 0%, #14b8a6 50%, #134e4a 100%)",
+    billboard: "linear-gradient(135deg, #fb7185 0%, #be123c 45%, #1e1b4b 100%)",
   };
   const coverPalette = palettes[info.id];
 
@@ -208,6 +222,36 @@ function PublicGridStylePreview({ info }: { info: GridSpanInfo }) {
       break;
     case "notebook":
       layout = <div className="rounded-md border-l-4 border-[#2cecf7] bg-[#f5f0dc] p-3 text-[#13213a]"><div className="mb-2 h-px w-full bg-[#a3bdd5]" /><div className="h-2.5 w-4/5 rounded bg-[#13213a]/80" /><div className="mt-2 space-y-1"><div className="h-1.5 w-full rounded bg-[#61738d]/45" /><div className="h-1.5 w-5/6 rounded bg-[#61738d]/45" /><div className="h-1.5 w-3/4 rounded bg-[#61738d]/45" /></div><span className="mt-3 inline-block rounded bg-[#2cecf7] px-2 py-1 text-[7px] font-bold">Journal</span></div>;
+      break;
+    case "glass":
+      layout = <div className="relative mx-auto h-40 w-36 overflow-hidden rounded-lg"><Cover className="h-full rounded-none" /><div className="absolute inset-x-1.5 bottom-1.5 rounded-lg border border-white/30 bg-white/15 p-2 backdrop-blur-md"><Copy bright title="Frosted glass story" /></div></div>;
+      break;
+    case "polaroid":
+      layout = <div className="mx-auto w-32 rotate-[-3deg] rounded-sm bg-white p-1.5 pb-2 shadow-[0_12px_24px_-10px_rgba(0,0,0,.7)]"><Cover className="aspect-square h-auto rounded-sm" /><div className="mt-1.5 px-0.5"><div className="text-[7px] font-bold uppercase tracking-[.1em] text-[#0891b2]">Studio · 6 min</div><div className="text-[10px] font-bold leading-tight text-[#14213d]">A snapshot moment</div></div></div>;
+      break;
+    case "bento":
+      layout = <div className="grid h-28 grid-cols-[1.2fr_1fr] gap-1.5 rounded-xl bg-[#13233a] p-1.5"><Cover className="h-full rounded-lg" /><div className="flex flex-col gap-1.5"><div className="flex-1 rounded-lg border border-white/10 bg-[#0b1626] p-2"><Copy title="Bento update" /></div><div className="flex gap-1"><span className="flex-1 rounded-md bg-[#2cecf7]/25 py-1 text-center text-[7px] font-bold text-[#2cecf7]">#launch</span><span className="flex-1 rounded-md bg-emerald-400/20 py-1 text-center text-[7px] font-bold text-emerald-300">#ui</span></div></div></div>;
+      break;
+    case "neon":
+      layout = <div className="mx-auto w-40 overflow-hidden rounded-lg border border-[#2cecf7] bg-[#050a14] shadow-[0_0_18px_-2px_rgba(44,236,247,.8),inset_0_0_16px_-8px_#2cecf7]"><Cover className="h-16 rounded-none grayscale" /><Copy className="p-2" title="Neon pulse story" /></div>;
+      break;
+    case "magazine":
+      layout = <div className="relative mx-auto h-44 w-28 overflow-hidden rounded-lg"><Cover className="h-full rounded-none" /><div className="absolute inset-0 flex flex-col justify-between bg-[linear-gradient(180deg,rgba(2,4,10,.8),transparent_35%,transparent_55%,rgba(2,4,10,.95))] p-2"><div className="text-[13px] font-black uppercase leading-[.95] text-white">The Big Interview</div><div className="text-[7px] text-white/80"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#2cecf7] align-middle" />DevEngine · 8 min</div></div></div>;
+      break;
+    case "timeline":
+      layout = <div className="grid h-20 grid-cols-[44px_80px_1fr] items-center gap-2 rounded-md border border-white/10 bg-[#0b1626] pr-2"><div className="relative flex h-full items-center justify-center"><span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[#2cecf7]/50" /><span className="relative grid h-7 w-7 place-items-center rounded-full border-2 border-[#2cecf7] bg-[#071526] text-[10px] font-black text-white shadow-[0_0_12px_#2cecf7]">12</span></div><Cover className="h-14" /><Copy title="Milestone shipped" /></div>;
+      break;
+    case "stack":
+      layout = <div className="relative mx-auto w-36 pb-2 pr-2"><div className="absolute inset-0 translate-x-2 translate-y-2 rounded-lg border border-[#2cecf7]/50 bg-[#0e1a2c]" /><div className="absolute inset-0 translate-x-1 translate-y-1 rounded-lg border border-white/15 bg-[#0e1a2c]" /><div className="relative overflow-hidden rounded-lg border border-white/15 bg-[#0b1626]"><Cover className="h-14 rounded-none" /><Copy className="p-2" title="Part 3 of the series" /></div></div>;
+      break;
+    case "prism":
+      layout = <div className="grid h-28 grid-cols-[1fr_70px] items-center gap-3 rounded-xl bg-[linear-gradient(120deg,#2cecf7,#a5b4fc,#f9a8d4)] p-3"><div><div className="text-[7px] font-bold uppercase tracking-[.1em] text-[#04121a]/70">Announcement</div><div className="text-[13px] font-black leading-tight text-[#04121a]">Big news, bold colors</div><div className="mt-1 text-[8px] text-[#04121a]/70">DevEngine · Read story</div></div><Cover className="aspect-square h-auto rotate-[4deg] rounded-xl border-4 border-white/85" /></div>;
+      break;
+    case "orbit":
+      layout = <div className="mx-auto flex w-40 flex-col items-center rounded-lg border border-white/10 bg-[radial-gradient(circle_at_50%_0,rgba(44,236,247,.3),#0b1626_65%)] p-3 text-center"><Cover className="h-14 w-14 rounded-full shadow-[0_0_0_3px_#0b1626,0_0_0_4.5px_#2cecf7]" /><Copy className="mt-2" title="A voice from the community" /></div>;
+      break;
+    case "billboard":
+      layout = <div className="relative h-44 overflow-hidden rounded-lg"><Cover className="h-full rounded-none" /><div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(2,4,10,.5),rgba(2,4,10,.92))] px-6 text-center"><div className="text-[7px] font-bold uppercase tracking-[.14em] text-[#2cecf7]">Studio Notes · 6 min</div><div className="mt-1 text-[18px] font-black leading-none text-white">The headline everyone sees</div><div className="mt-2 text-[8px] text-white/75">DevEngine · Read story</div></div></div>;
       break;
     default:
       layout = <div className="mx-auto w-40 overflow-hidden rounded-lg border border-white/10 bg-[#0b1626]"><Cover className="h-16 rounded-none" /><Copy className="p-2" /></div>;
@@ -1898,11 +1942,11 @@ export default function ManageBlogPage() {
                 <h3 className="font-bold text-xl sm:text-2xl text-white tracking-tight flex items-center gap-3">
                   <span>Grid Presentation Styles</span>
                   <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-[#2cecf7] border border-[#2cecf7]/30">
-                    20 Architectural Styles
+                    {GRID_STYLE_COUNT} Architectural Styles
                   </span>
                 </h3>
                 <p className="text-xs text-gray-400 mt-1 max-w-2xl">
-                  Choose from 20 premium publication frames. Every tile mirrors the public blog feed—image placement, text hierarchy, card size, and full-width behavior—so the final result is clear before you publish.
+                  Choose from {GRID_STYLE_COUNT} premium publication frames, including {NEW_GRID_STYLE_COUNT} new modern styles marked NEW. Every tile mirrors the public blog feed—image placement, text hierarchy, card size, and full-width behavior—so the final result is clear before you publish.
                 </p>
               </div>
               <button
@@ -1919,7 +1963,7 @@ export default function ManageBlogPage() {
 
             {/* Scrollable Grid Gallery */}
             <div className="overflow-y-auto p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 custom-scrollbar">
-              {Object.values(GRID_SPAN_CONFIG).map((info) => {
+              {ORDERED_GRID_STYLES.map((info) => {
                 const isSelected = form.gridSpan === info.id;
 
                 return (
@@ -1950,8 +1994,14 @@ export default function ManageBlogPage() {
                           </span>
                         </div>
                         <div>
-                          <div className="font-bold text-sm text-white group-hover:text-[#2cecf7] transition flex items-center gap-2">
+                          <div className="font-bold text-sm text-white group-hover:text-[#2cecf7] transition flex flex-wrap items-center gap-2">
                             <span>{info.label}</span>
+                            {info.isNew && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black tracking-wide text-[#04121a] bg-[#2cecf7] px-2 py-0.5 rounded-full shadow-[0_0_12px_rgba(44,236,247,0.55)]">
+                                <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
+                                NEW
+                              </span>
+                            )}
                             {isSelected && (
                               <span className="text-[10px] font-mono font-bold text-[#2cecf7] bg-[#2cecf7]/15 px-2 py-0.2 rounded-full border border-[#2cecf7]/30">
                                 ACTIVE
@@ -1998,7 +2048,7 @@ export default function ManageBlogPage() {
                         </>
                       ) : (
                         <>
-                          <span className="material-symbols-outlined text-[15px]">select_check</span>
+                          <span className="material-symbols-outlined text-[15px]">touch_app</span>
                           <span>Apply This Style</span>
                         </>
                       )}

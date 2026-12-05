@@ -10,6 +10,8 @@ import HelixLoader from "@/components/HelixLoader";
 import MarketplaceReferenceCard from "@/components/marketplace/MarketplaceReferenceCard";
 import { LeftHeroMockupFan, RightHeroMockupFan } from "@/components/marketplace/HeroPerspectiveMockups";
 import GuestAuthSheet from "@/components/marketplace/GuestAuthSheet";
+import fx from "@/components/marketplace/ExploreMotion.module.css";
+import type { CSSProperties } from "react";
 import { auth } from "@/lib/firebase";
 import {
   getMarketplaceCategories,
@@ -61,6 +63,20 @@ const CATEGORY_ICON_COLORS: Record<string, string> = {
 };
 
 // Additional categories accessible via the "More ∨" hub
+// Ambient hero particles: fixed positions so server and client markup match.
+const HERO_PARTICLES = [
+  { left: "12%", top: "62%", delay: "0s", duration: "9s" },
+  { left: "24%", top: "78%", delay: "2.5s", duration: "11s" },
+  { left: "38%", top: "70%", delay: "5s", duration: "10s" },
+  { left: "55%", top: "82%", delay: "1.2s", duration: "12s" },
+  { left: "68%", top: "66%", delay: "3.8s", duration: "9.5s" },
+  { left: "80%", top: "76%", delay: "6.2s", duration: "11.5s" },
+  { left: "90%", top: "58%", delay: "4.4s", duration: "10.5s" },
+];
+
+const motionDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+const motionIndex = (i: number, extra: Record<string, string> = {}) => ({ "--i": i, ...extra }) as CSSProperties;
+
 const EXTENDED_CATEGORIES = [
   { slug: "ai-technology", name: "AI & Technology", count: 15, icon: "psychology", desc: "ML, Neural & DeepTech" },
   { slug: "crypto-trading", name: "Crypto & Trading", count: 9, icon: "currency_bitcoin", desc: "Web3 & FinTech" },
@@ -356,10 +372,17 @@ export default function MarketplaceExplore() {
         />
       </Head>
 
-      <div className="min-h-screen bg-[#f5fbff] dark:bg-[#02040a] text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 relative overflow-x-hidden">
+      <div className="min-h-screen bg-[#f5fbff] dark:bg-[#02040a] text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 relative isolate overflow-x-hidden">
         {/* Ambient Top Glows */}
-        <div className="absolute top-0 left-[-15%] w-[45rem] h-[45rem] rounded-full bg-gradient-to-br from-cyan-400/20 via-sky-300/10 to-transparent blur-3xl pointer-events-none -z-10" />
-        <div className="absolute top-10 right-[-15%] w-[45rem] h-[45rem] rounded-full bg-gradient-to-bl from-indigo-400/15 via-cyan-300/15 to-transparent blur-3xl pointer-events-none -z-10" />
+        <div className={fx.backdrop} aria-hidden="true">
+          <div className={fx.gridGlow} />
+          <div className={`${fx.blob} ${fx.blobA}`} />
+          <div className={`${fx.blob} ${fx.blobB}`} />
+          <div className={`${fx.blob} ${fx.blobC}`} />
+          {HERO_PARTICLES.map((p, i) => (
+            <span key={i} className={fx.particle} style={{ left: p.left, top: p.top, animationDelay: p.delay, animationDuration: p.duration }} />
+          ))}
+        </div>
 
         {/* 1. Header (Untouched) */}
         <LandingNavbar />
@@ -371,18 +394,19 @@ export default function MarketplaceExplore() {
             <section className="relative w-full pt-4 pb-8 flex items-center justify-center overflow-visible">
               {/* Left 3D Perspective Floating Mockup Fan (Looping animations + ample breathing room) */}
               <div className="hidden xl:block absolute left-[-1.5rem] 2xl:left-4 top-1/2 -translate-y-1/2 z-10 origin-left scale-[0.8] 2xl:scale-95 pointer-events-none select-none transition-transform duration-300">
-                <LeftHeroMockupFan />
+                <div className={fx.fanLeft}><LeftHeroMockupFan /></div>
               </div>
 
               {/* Right 3D Perspective Floating Mockup Fan (Looping animations + ample breathing room) */}
               <div className="hidden xl:block absolute right-[-1.5rem] 2xl:right-4 top-1/2 -translate-y-1/2 z-10 origin-right scale-[0.8] 2xl:scale-95 pointer-events-none select-none transition-transform duration-300">
-                <RightHeroMockupFan />
+                <div className={fx.fanRight}><RightHeroMockupFan /></div>
               </div>
 
               {/* Central Hero Column (Clean, centered, zero overlap) */}
               <div className="relative z-30 max-w-xl lg:max-w-2xl mx-auto text-center flex flex-col items-center px-4">
                 {/* Eyebrow Pill */}
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-cyan-400/30 dark:border-cyan-500/30 shadow-sm shadow-cyan-500/10 mb-4">
+                <div className={`${fx.rise} ${fx.eyebrow} inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-cyan-400/30 dark:border-cyan-500/30 shadow-sm shadow-cyan-500/10 mb-4`} style={motionDelay(0)}>
+                  <span className={fx.liveDot} aria-hidden="true" />
                   <span className="material-symbols-outlined text-base text-[#0891b2] dark:text-[#2cecf7]">
                     deployed_code
                   </span>
@@ -392,16 +416,13 @@ export default function MarketplaceExplore() {
                 </div>
 
                 {/* Main Headline with Curved Underline Accent (Theme Cyan #2cecf7) */}
-                <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-slate-950 dark:text-white leading-[1.08] sm:leading-[1.1]">
+                <h1 style={motionDelay(120)} className={`${fx.rise} text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-slate-950 dark:text-white leading-[1.08] sm:leading-[1.1]`}>
                   Explore{" "}
-                  <span
-                    className="relative inline-block text-[#2cecf7] font-extrabold"
-                    style={{ color: "#2cecf7" }}
-                  >
-                    Landing Page
+                  <span className="relative inline-block font-extrabold">
+                    <span className={fx.accent}>Landing Page</span>
                     {/* Hand-drawn Curved Swoop Underline in Cyan #2cecf7 */}
                     <svg
-                      className="absolute -bottom-2 left-0 w-full h-3 text-[#2cecf7] pointer-events-none"
+                      className={`${fx.swoop} absolute -bottom-2 left-0 w-full h-3 text-[#2cecf7] pointer-events-none`}
                       viewBox="0 0 250 12"
                       fill="none"
                       preserveAspectRatio="none"
@@ -420,26 +441,26 @@ export default function MarketplaceExplore() {
                 </h1>
 
                 {/* Subtitle */}
-                <p className="mt-5 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
+                <p style={motionDelay(240)} className={`${fx.rise} mt-5 text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed`}>
                   Discover professionally crafted, high-converting landing pages built with engaging
                   motion, clean UI, and production-ready assets.
                 </p>
 
                 {/* Hero Action Buttons (Light Colorful Gradient Styling) */}
-                <div className="flex flex-wrap items-center justify-center gap-3.5 mt-6">
+                <div className={`${fx.rise} flex flex-wrap items-center justify-center gap-3.5 mt-6`} style={motionDelay(360)}>
                   {/* Button 1: Browse Designs — Light Colorful Cyan */}
                   <a
                     href="#marketplace-catalog"
-                    className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full font-extrabold text-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl bg-gradient-to-r from-[#cffafe] via-[#a5f3fc] to-[#67e8f9] dark:from-cyan-950/70 dark:via-cyan-900/60 dark:to-cyan-800/60 text-cyan-950 dark:text-cyan-200 border border-cyan-400/80 dark:border-cyan-400 shadow-lg shadow-cyan-400/30"
+                    className={`${fx.cta} inline-flex items-center gap-2.5 px-6 py-3 rounded-full font-extrabold text-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl bg-gradient-to-r from-[#cffafe] via-[#a5f3fc] to-[#67e8f9] dark:from-cyan-950/70 dark:via-cyan-900/60 dark:to-cyan-800/60 text-cyan-950 dark:text-cyan-200 border border-cyan-400/80 dark:border-cyan-400 shadow-lg shadow-cyan-400/30`}
                     style={{
                       boxShadow: "0 8px 24px -4px rgba(44, 236, 247, 0.4)",
                     }}
                   >
                     <span className="w-6 h-6 rounded-full bg-white dark:bg-slate-900 shadow-sm flex items-center justify-center text-[#0891b2] dark:text-[#2cecf7] flex-none">
-                      <span className="material-symbols-outlined text-base">explore</span>
+                      <span className={`${fx.ctaIcon} material-symbols-outlined text-base`}>explore</span>
                     </span>
                     <span className="tracking-wide">Browse Designs</span>
-                    <span className="material-symbols-outlined text-base text-[#0891b2] dark:text-[#2cecf7]">
+                    <span className={`${fx.ctaArrow} material-symbols-outlined text-base text-[#0891b2] dark:text-[#2cecf7]`}>
                       arrow_forward
                     </span>
                   </a>
@@ -448,21 +469,21 @@ export default function MarketplaceExplore() {
                   <button
                     type="button"
                     onClick={() => setIsHowItWorksOpen(true)}
-                    className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full font-extrabold text-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl bg-gradient-to-r from-[#f5f3ff] via-[#ede9fe] to-[#e0e7ff] dark:from-purple-950/70 dark:via-purple-900/60 dark:to-indigo-950/60 text-purple-950 dark:text-purple-200 border border-purple-300/80 dark:border-purple-500 shadow-lg shadow-purple-400/25 cursor-pointer"
+                    className={`${fx.cta} inline-flex items-center gap-2.5 px-6 py-3 rounded-full font-extrabold text-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl bg-gradient-to-r from-[#f5f3ff] via-[#ede9fe] to-[#e0e7ff] dark:from-purple-950/70 dark:via-purple-900/60 dark:to-indigo-950/60 text-purple-950 dark:text-purple-200 border border-purple-300/80 dark:border-purple-500 shadow-lg shadow-purple-400/25 cursor-pointer`}
                     style={{
                       boxShadow: "0 8px 24px -4px rgba(168, 85, 247, 0.3)",
                     }}
                   >
                     <span className="w-6 h-6 rounded-full bg-white dark:bg-slate-900 shadow-sm flex items-center justify-center text-[#7c3aed] dark:text-[#c084fc] flex-none">
-                      <span className="material-symbols-outlined text-base">play_arrow</span>
+                      <span className={`${fx.ctaIcon} material-symbols-outlined text-base`}>play_arrow</span>
                     </span>
                     <span className="tracking-wide">How It Works</span>
                   </button>
                 </div>
 
                 {/* Search Bar */}
-                <div className="relative w-full max-w-xl mt-8">
-                  <div className="flex items-center gap-3 w-full px-5 py-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-lg shadow-slate-200/50 dark:shadow-none focus-within:ring-2 focus-within:ring-[#00d2eb] focus-within:border-[#00d2eb] transition-all">
+                <div className={`${fx.rise} ${fx.searchWrap} w-full max-w-xl mt-8`} style={motionDelay(480)}>
+                  <div className="flex items-center gap-3 w-full px-5 py-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-lg shadow-slate-200/50 dark:shadow-none transition-all">
                     <span className="material-symbols-outlined text-slate-400 text-xl flex-none">
                       search
                     </span>
@@ -503,7 +524,7 @@ export default function MarketplaceExplore() {
               {/* 10 Items: Exactly 10 columns on desktop, 5 columns on mobile — zero scrollbars */}
               <div className="w-full overflow-hidden">
                 <div className="grid grid-cols-5 md:grid-cols-10 gap-1.5 sm:gap-2 w-full">
-                  {HERO_PRIMARY_CATEGORIES.map((cat) => {
+                  {HERO_PRIMARY_CATEGORIES.map((cat, catIndex) => {
                     const isSelected = category === cat.slug;
                     const displayCount = getCategoryCount(cat.slug, cat.count);
                     const iconLightColor = CATEGORY_ICON_COLORS[cat.slug] || "#2cecf7";
@@ -516,14 +537,15 @@ export default function MarketplaceExplore() {
                           setCategory(cat.slug);
                           setShowMoreDropdown(false);
                         }}
-                        className={`flex flex-col items-center justify-center w-full h-[88px] sm:h-[94px] p-1.5 sm:p-2 rounded-2xl transition-all duration-200 cursor-pointer min-w-0 ${
+                        style={motionIndex(catIndex, { "--tile-color": iconLightColor })}
+                        className={`${fx.tile} ${isSelected ? fx.tileActive : ""} flex flex-col items-center justify-center w-full h-[88px] sm:h-[94px] p-1.5 sm:p-2 rounded-2xl transition-all duration-200 cursor-pointer min-w-0 ${
                           isSelected
                             ? "bg-[#2cecf7] text-[#02040a] shadow-lg shadow-[#2cecf7]/30 scale-[1.02] font-black border-transparent"
                             : "bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-cyan-300 dark:hover:border-cyan-700 hover:-translate-y-0.5 hover:shadow-md"
                         }`}
                       >
                         <span
-                          className={`material-symbols-outlined text-xl sm:text-2xl mb-1 transition-colors ${
+                          className={`${fx.tileIcon} material-symbols-outlined text-xl sm:text-2xl mb-1 transition-colors ${
                             isSelected ? "text-[#02040a]" : ""
                           }`}
                           style={isSelected ? undefined : { color: iconLightColor }}
@@ -549,7 +571,8 @@ export default function MarketplaceExplore() {
                     ref={dropdownRef}
                     type="button"
                     onClick={() => setShowMoreDropdown(!showMoreDropdown)}
-                    className={`flex flex-col items-center justify-center w-full h-[88px] sm:h-[94px] p-1.5 sm:p-2 rounded-2xl transition-all duration-200 cursor-pointer min-w-0 ${
+                    style={motionIndex(HERO_PRIMARY_CATEGORIES.length, { "--tile-color": "#8b5cf6" })}
+                    className={`${fx.tile} ${isMoreCategoryActive || showMoreDropdown ? fx.tileActive : ""} flex flex-col items-center justify-center w-full h-[88px] sm:h-[94px] p-1.5 sm:p-2 rounded-2xl transition-all duration-200 cursor-pointer min-w-0 ${
                       isMoreCategoryActive || showMoreDropdown
                         ? "bg-[#2cecf7] text-[#02040a] shadow-lg shadow-[#2cecf7]/30 scale-[1.02] font-black border-transparent"
                         : "bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-cyan-300 dark:hover:border-cyan-700 hover:-translate-y-0.5 hover:shadow-md"
@@ -558,7 +581,7 @@ export default function MarketplaceExplore() {
                     aria-label="View more categories"
                   >
                     <span
-                      className={`material-symbols-outlined text-xl sm:text-2xl mb-1 transition-colors ${
+                      className={`${fx.tileIcon} material-symbols-outlined text-xl sm:text-2xl mb-1 transition-colors ${
                         isMoreCategoryActive || showMoreDropdown ? "text-[#02040a]" : ""
                       }`}
                       style={
@@ -590,7 +613,7 @@ export default function MarketplaceExplore() {
 
               {/* Unique Expandable Category Command Deck (Zero Scrolling) */}
               {showMoreDropdown && (
-                <div className="mt-3.5 p-4 sm:p-5 rounded-3xl bg-white/95 dark:bg-[#0c1424] border border-cyan-400/40 dark:border-cyan-500/30 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className={`mt-3.5 p-4 sm:p-5 rounded-3xl bg-white/95 dark:bg-[#0c1424] border border-cyan-400/40 dark:border-cyan-500/30 shadow-2xl backdrop-blur-xl ${fx.deck}`}>
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-3">
                     <div className="flex items-center gap-2">
                       <span className="material-symbols-outlined text-[#0891b2] dark:text-[#2cecf7] text-lg">
@@ -614,7 +637,7 @@ export default function MarketplaceExplore() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-3.5">
-                    {EXTENDED_CATEGORIES.map((cat) => {
+                    {EXTENDED_CATEGORIES.map((cat, deckIndex) => {
                       const isCatSelected = category === cat.slug;
                       const catCount = getCategoryCount(cat.slug, cat.count);
                       const catIconColor = CATEGORY_ICON_COLORS[cat.slug] || "#2cecf7";
@@ -627,7 +650,8 @@ export default function MarketplaceExplore() {
                             setCategory(cat.slug);
                             setShowMoreDropdown(false);
                           }}
-                          className={`flex items-center justify-between p-3 rounded-2xl border transition-all text-left cursor-pointer ${
+                          style={motionIndex(deckIndex)}
+                          className={`${fx.deckItem} flex items-center justify-between p-3 rounded-2xl border transition-all text-left cursor-pointer ${
                             isCatSelected
                               ? "bg-[#2cecf7] text-[#02040a] border-[#2cecf7] shadow-md shadow-[#2cecf7]/30 font-bold"
                               : "bg-slate-50 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-cyan-300 dark:hover:border-cyan-600 hover:bg-white dark:hover:bg-slate-900"
@@ -671,11 +695,11 @@ export default function MarketplaceExplore() {
             </section>
 
             {/* SUBHEADER TOOLBAR LINE (Below Categories matching Image 2) */}
-            <section className="w-full max-w-6xl mx-auto mt-8 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <section className={`${fx.toolbar} w-full max-w-6xl mx-auto mt-8 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4`}>
               {/* Left: Showing count */}
               <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Showing{" "}
-                <span className="font-bold text-slate-950 dark:text-white">
+                <span key={filtered.length} className={fx.countPill}>
                   {filtered.length || 128}
                 </span>{" "}
                 landing page designs
@@ -763,25 +787,27 @@ export default function MarketplaceExplore() {
                 </div>
               ) : filtered.length ? (
                 <div
+                  key={`${category}-${price}-${sort}-${viewMode}`}
                   className={
                     viewMode === "grid"
                       ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
                       : "flex flex-col gap-4"
                   }
                 >
-                  {filtered.map((design) => (
-                    <MarketplaceReferenceCard
-                      key={design.id}
-                      design={design}
-                      favorite={favoriteIds.has(design.id)}
-                      onFavorite={toggleFavorite}
-                      viewMode={viewMode}
-                    />
+                  {filtered.map((design, cardIndex) => (
+                    <div key={design.id} className={fx.card} style={motionIndex(Math.min(cardIndex, 11))}>
+                      <MarketplaceReferenceCard
+                        design={design}
+                        favorite={favoriteIds.has(design.id)}
+                        onFavorite={toggleFavorite}
+                        viewMode={viewMode}
+                      />
+                    </div>
                   ))}
                 </div>
               ) : (
                 <div className="min-h-[20rem] flex flex-col items-center justify-center text-center p-8 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
-                  <span className="material-symbols-outlined text-4xl text-sky-500 mb-2">
+                  <span className={`${fx.emptyIcon} material-symbols-outlined text-4xl text-sky-500 mb-2`}>
                     travel_explore
                   </span>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">

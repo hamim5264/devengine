@@ -97,11 +97,12 @@ export async function sendStudioMessage(chatId: string, me: StudioPerson, text: 
   const hasAttachments = Boolean(attachments && attachments.length > 0);
   if (!clean && !hasAttachments) throw new Error('Write a message or attach a file.');
   if (clean.length > 4000) throw new Error('Write a message of up to 4,000 characters.');
+  const sentAt = nowISO();
   const msgDoc: Record<string, any> = {
     senderId: me.uid,
     senderName: me.name,
     text: clean,
-    createdAt: nowISO(),
+    createdAt: sentAt,
     sentAt: serverTimestamp(),
     replyTo: reply?.id || '',
     replyText: reply?.text.slice(0, 180) || '',
@@ -117,7 +118,7 @@ export async function sendStudioMessage(chatId: string, me: StudioPerson, text: 
   try {
     await updateDoc(doc(db, C.chats, chatId), {
       lastMessage: preview,
-      lastMessageAt: nowISO(),
+      lastMessageAt: sentAt,
       lastSenderId: me.uid,
       lastMessageId: messageRef.id,
     });

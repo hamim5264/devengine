@@ -41,5 +41,10 @@ export type ChatBackground =
   | 'neon'
   | 'hex'
   | 'topo'
-  | 'nebula';
+  | 'nebula'
+  | 'sunset'
+  | 'ocean'
+  | 'forest'
+  | 'sakura'
+  | 'carbon';
 

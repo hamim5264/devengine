@@ -1691,21 +1691,21 @@ export default function LandingPageDesignsAdmin() {
                 {/* Video / Motion Showcase */}
                 <div>
                   <label className="block font-semibold mb-1">
-                    🎬 Motion Video / Interactive Demo (Upload Video or YouTube Link)
+                    🎬 Motion Video / Interactive Demo <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span>
                   </label>
                   <p className="text-[11px] text-[var(--devengine-muted)] mb-1.5">
-                    Embed an interactive video presentation directly in the hero player. You can upload an MP4/WebM video file OR paste a YouTube watch, embed, or shorts link.
+                    Leave this blank to use the saved design images as the main public preview. When provided, the video autoplays muted on the detail page while every uploaded image remains available in the gallery.
                   </p>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="file"
-                      accept="video/mp4,video/webm"
+                      accept="video/mp4,video/webm,video/quicktime,video/ogg"
                       onChange={(e) => void handleFileUpload(e, "videoUrl")}
                       className="text-xs file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#2cecf7] file:text-[#02040a]"
                     />
                     <input
                       type="url"
-                      placeholder="Or paste YouTube URL (e.g. https://www.youtube.com/watch?v=...)"
+                      placeholder="Or paste a YouTube, Vimeo, or direct video URL"
                       value={editingDesign.videoUrl || ""}
                       onChange={(e) => setEditingDesign({ ...editingDesign, videoUrl: e.target.value })}
                       className="flex-1 px-4 py-2 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)] focus:outline-none focus:border-[#2cecf7]"

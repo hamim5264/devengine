@@ -32,19 +32,27 @@ const AVATAR_GRADIENTS = [
 ];
 const motionDelay = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
-// Helper to convert any YouTube URL into an embed URL
-function getYouTubeEmbedUrl(url?: string): string {
-  if (!url || !url.trim()) {
-    // Engaging UI/UX SaaS motion interaction video
-    return "https://www.youtube.com/embed/L_LUpnjgPso?autoplay=0&rel=0&modestbranding=1";
-  }
+// Converts supported hosted video links to a muted autoplay embed. Browsers only
+// allow automatic playback when sound is muted, so visitors can opt into sound.
+function getEmbeddableVideoUrl(url?: string): string | null {
+  if (!url || !url.trim()) return null;
   const match = url.match(
     /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/
   );
   if (match && match[1]) {
-    return `https://www.youtube.com/embed/${match[1]}?autoplay=0&rel=0&modestbranding=1`;
+    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1`;
   }
-  return url;
+
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch && vimeoMatch[1]) {
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&autopause=0&title=0&byline=0&portrait=0`;
+  }
+
+  return null;
+}
+
+function isDirectVideoUrl(url?: string): boolean {
+  return Boolean(url && /\.(?:mp4|webm|ogg|ogv|mov)(?:[?#].*)?$/i.test(url));
 }
 
 export default function DesignDetail() {
@@ -223,6 +231,32 @@ export default function DesignDetail() {
     return views;
   }, [design]);
 
+  // The gallery only contains the assets saved for this specific design. This
+  // keeps the product page truthful instead of filling empty slots with stock art.
+  const designGallery = useMemo(() => {
+    if (!design) return [] as Array<{ id: string; src: string; label: string }>;
+
+    const candidates = [
+      { src: design.thumbnailUrl, label: "Main design preview" },
+      { src: design.desktopScreenshot, label: "Desktop layout" },
+      { src: design.tabletScreenshot, label: "Tablet layout" },
+      { src: design.mobileScreenshot, label: "Mobile layout" },
+      ...(design.previewImages || []).map((src, index) => ({
+        src,
+        label: `Design detail ${index + 1}`,
+      })),
+    ];
+
+    const seen = new Set<string>();
+    return candidates.reduce<Array<{ id: string; src: string; label: string }>>((assets, asset) => {
+      const src = asset.src?.trim();
+      if (!src || seen.has(src)) return assets;
+      seen.add(src);
+      assets.push({ id: `design-asset-${assets.length}`, src, label: asset.label });
+      return assets;
+    }, []);
+  }, [design]);
+
   // 3D Hero Mockup Auto-Swipe State & Deck Slides
   const [heroSlideIndex, setHeroSlideIndex] = useState(0);
   const [isHeroSwipePaused, setIsHeroSwipePaused] = useState(false);
@@ -271,35 +305,6 @@ export default function DesignDetail() {
       });
     }
 
-    const sampleBackdrops = [
-      {
-        url: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800&auto=format&fit=crop",
-        title: `${design.slug}-analytics.deven...`,
-        badge: "Interactive Analytics",
-      },
-      {
-        url: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800&auto=format&fit=crop",
-        title: `${design.slug}-insights.deven...`,
-        badge: "Dashboard UI",
-      },
-      {
-        url: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=800&auto=format&fit=crop",
-        title: `${design.slug}-editorial.deven...`,
-        badge: "Creative Grid",
-      },
-    ];
-
-    let sIdx = 0;
-    while (list.length < 4 && sIdx < sampleBackdrops.length) {
-      list.push({
-        id: `sample_${sIdx}`,
-        url: sampleBackdrops[sIdx].url,
-        title: sampleBackdrops[sIdx].title,
-        badge: sampleBackdrops[sIdx].badge,
-      });
-      sIdx++;
-    }
-
     return list;
   }, [design]);
 
@@ -317,6 +322,22 @@ export default function DesignDetail() {
 
     return () => clearInterval(timer);
   }, [heroDeckSlides.length, isHeroSwipePaused]);
+
+  useEffect(() => {
+    if (!lightboxImage) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLightboxImage(null);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [lightboxImage]);
 
   const handlePrevHeroSlide = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -514,7 +535,9 @@ export default function DesignDetail() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--devengine-page)] flex flex-col justify-between">
-        <LandingNavbar />
+        {/* The full-size image view is an immersive inspection mode, so the
+            navigation is intentionally removed until the viewer is closed. */}
+        {!lightboxImage && <LandingNavbar />}
         <div className="py-32 flex flex-col items-center justify-center gap-3">
           <HelixLoader size={50} color="#2cecf7" />
           <p className="text-xs uppercase font-mono tracking-widest text-[#2cecf7]">
@@ -550,7 +573,9 @@ export default function DesignDetail() {
     );
   }
 
-  const embedVideoUrl = getYouTubeEmbedUrl(design.videoUrl);
+  const directVideo = isDirectVideoUrl(design.videoUrl);
+  const embedVideoUrl = directVideo ? null : getEmbeddableVideoUrl(design.videoUrl);
+  const hasVideo = directVideo || Boolean(embedVideoUrl);
 
   // Display-only helpers (formatting existing values, no data changes)
   const currencySymbol = design.currency === "BDT" ? "৳" : "$";
@@ -568,7 +593,7 @@ export default function DesignDetail() {
     const total = ratedReviews.length;
     return { star, count: total ? count : star === 5 ? reviews.length || 5 : 0, percent: total ? Math.round((count / total) * 100) : star === 5 ? 100 : 0 };
   });
-  const activeViewLabel = { preview: "Live preview", desktop: "Desktop", tablet: "Tablet", mobile: "Mobile", components: "Components" }[activeView];
+  const activeViewLabel = { preview: hasVideo ? "Motion video" : "Design preview", desktop: "Desktop", tablet: "Tablet", mobile: "Mobile", components: "Components" }[activeView];
   const watchPreview = () => {
     setActiveView("preview");
     document.getElementById("design-showcase")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -589,7 +614,9 @@ export default function DesignDetail() {
       </Head>
 
       <div className="min-h-screen bg-[var(--devengine-page)] text-slate-900 dark:text-white flex flex-col font-sans transition-colors duration-200">
-        <LandingNavbar />
+        {/* The full-size image view is an immersive inspection mode, so the
+            navigation is intentionally removed until the viewer is closed. */}
+        {!lightboxImage && <LandingNavbar />}
 
         {/* TOAST NOTIFICATION */}
         {toastMessage && (
@@ -864,7 +891,7 @@ export default function DesignDetail() {
             <section data-reveal className={`${dd.reveal} ${dd.toolbar} ${dd.glass} mt-8 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-3`}>
               <div className={dd.tabs} role="tablist" aria-label="Preview mode">
                 {[
-                  { key: "preview" as const, label: "Live preview", icon: "play_circle" },
+                  { key: "preview" as const, label: hasVideo ? "Motion video" : "Design preview", icon: hasVideo ? "play_circle" : "image" },
                   { key: "desktop" as const, label: "Desktop", icon: "desktop_windows" },
                   { key: "tablet" as const, label: "Tablet", icon: "tablet_mac" },
                   { key: "mobile" as const, label: "Mobile", icon: "smartphone" },
@@ -931,13 +958,49 @@ export default function DesignDetail() {
 
                     <div key={activeView} className={`${dd.screen} aspect-[16/10] sm:aspect-[16/9] w-full`}>
                       {activeView === "preview" ? (
-                        <iframe
-                          src={embedVideoUrl}
-                          title={`${design.title} motion video showcase`}
-                          className="w-full h-full border-0"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          allowFullScreen
-                        />
+                        directVideo ? (
+                          <video
+                            src={design.videoUrl}
+                            poster={design.thumbnailUrl || undefined}
+                            className="w-full h-full object-cover"
+                            autoPlay
+                            muted
+                            loop
+                            playsInline
+                            controls
+                            preload="metadata"
+                          >
+                            Your browser does not support this video preview.
+                          </video>
+                        ) : embedVideoUrl ? (
+                          <iframe
+                            src={embedVideoUrl}
+                            title={`${design.title} motion video showcase`}
+                            className="w-full h-full border-0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                          />
+                        ) : designGallery[0] ? (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxImage(designGallery[0].src)}
+                            className="group relative w-full h-full cursor-zoom-in bg-[#02040a]"
+                            title="Open the full-size design image"
+                          >
+                            <img src={designGallery[0].src} alt={designGallery[0].label} className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]" />
+                            <span className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-xs font-bold text-white backdrop-blur-md">
+                              <span className="material-symbols-outlined text-base text-[#2cecf7]">zoom_in</span>
+                              Open full size
+                            </span>
+                          </button>
+                        ) : (
+                          <div className="w-full h-full grid place-items-center bg-[#02040a] text-center p-8">
+                            <div>
+                              <span className="material-symbols-outlined text-4xl text-[#2cecf7]">image</span>
+                              <p className="mt-3 text-sm font-bold text-white">Design media will appear here.</p>
+                            </div>
+                          </div>
+                        )
                       ) : activeView === "desktop" ? (
                         <div onClick={() => setLightboxImage(design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center" title="Click to inspect full resolution">
                           <img src={design.thumbnailUrl} alt={`${design.title} desktop layout`} className="w-full h-full object-cover" />
@@ -982,38 +1045,59 @@ export default function DesignDetail() {
                     <div className="flex items-center justify-between text-xs px-1 pt-4 flex-wrap gap-2" style={{ color: "var(--devengine-muted)" }}>
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="font-bold" style={{ color: "var(--devengine-text)" }}>Interactive Motion Reel • 60FPS Micro-Interactions</span>
+                        <span className="font-bold" style={{ color: "var(--devengine-text)" }}>
+                          {hasVideo ? "Autoplay motion preview • sound off by default" : `${designGallery.length} high-resolution design visual${designGallery.length === 1 ? "" : "s"}`}
+                        </span>
                       </div>
-                      <span className="font-mono text-[11px]">Framer Motion &amp; Next.js</span>
+                      <span className="font-mono text-[11px]">Tap an image to inspect it full size</span>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-4 pb-1 overflow-x-auto">
-                      {[
-                        { view: "preview" as const, src: "https://images.unsplash.com/photo-1542385151-efd9000785a0?q=80&w=400&auto=format&fit=crop", label: "Motion reel" },
-                        { view: "desktop" as const, src: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=400&auto=format&fit=crop", label: "Desktop" },
-                        { view: "tablet" as const, src: design.thumbnailUrl, label: "Tablet" },
-                        { view: "mobile" as const, src: "https://images.unsplash.com/photo-1541701494587-cb58502866ab?q=80&w=400&auto=format&fit=crop", label: "Mobile" },
-                      ].map((th) => (
-                        <button key={th.view} type="button" onClick={() => setActiveView(th.view)} className={`${dd.thumb} ${activeView === th.view ? dd.thumbActive : ""}`} title={th.label}>
-                          <img src={th.src} alt={th.label} />
-                          <span className={dd.thumbLabel}>{th.label}</span>
+                    <div className={dd.mediaRail} aria-label="Design media gallery">
+                      {hasVideo && (
+                        <button type="button" onClick={() => setActiveView("preview")} className={`${dd.thumb} ${activeView === "preview" ? dd.thumbActive : ""}`} title="Watch the motion preview">
+                          {designGallery[0] ? <img src={designGallery[0].src} alt="Motion video preview cover" /> : <span className={dd.videoThumbFallback} />}
+                          <span className={dd.playThumb}><span className="material-symbols-outlined">play_arrow</span></span>
+                          <span className={dd.thumbLabel}>Motion video</span>
+                        </button>
+                      )}
+                      {designGallery.map((asset) => (
+                        <button key={asset.id} type="button" onClick={() => setLightboxImage(asset.src)} className={dd.thumb} title={`Open ${asset.label}`}>
+                          <img src={asset.src} alt={asset.label} loading="lazy" />
+                          <span className={dd.thumbLabel}>{asset.label}</span>
                         </button>
                       ))}
-                      <button
-                        type="button"
-                        onClick={() => setLightboxImage(design.thumbnailUrl)}
-                        className={`${dd.thumb} grid place-items-center font-black text-sm`}
-                        style={{ background: "var(--devengine-raised)", color: "var(--devengine-text)" }}
-                        title="View all assets"
-                      >
-                        <span className="flex flex-col items-center gap-0.5">
-                          <span className="material-symbols-outlined text-lg text-[#0891b2] dark:text-[#2cecf7]">photo_library</span>
-                          +2 more
-                        </span>
-                      </button>
                     </div>
                   </div>
                 </div>
+
+                {designGallery.length > 1 && (
+                  <section className={dd.galleryPanel} aria-label={`${design.title} image gallery`}>
+                    <div className={dd.galleryHeading}>
+                      <div>
+                        <span className={dd.galleryEyebrow}>Project gallery</span>
+                        <h2>Explore every design view.</h2>
+                      </div>
+                      <span>{designGallery.length} images</span>
+                    </div>
+                    <div className={dd.galleryGrid}>
+                      {designGallery.map((asset, index) => (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          onClick={() => setLightboxImage(asset.src)}
+                          className={`${dd.galleryItem} ${index === 0 ? dd.galleryItemLead : ""}`}
+                          title={`Open ${asset.label} full size`}
+                        >
+                          <img src={asset.src} alt={asset.label} loading={index > 1 ? "lazy" : undefined} />
+                          <span className={dd.galleryItemOverlay}>
+                            <span>{asset.label}</span>
+                            <span className="material-symbols-outlined">open_in_full</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
 
               {/* License card */}
@@ -1387,19 +1471,24 @@ export default function DesignDetail() {
         {lightboxImage && (
           <div
             onClick={() => setLightboxImage(null)}
-            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-zoom-out"
+            className={dd.lightboxBackdrop}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-size design image"
           >
-            <div className="relative max-w-6xl max-h-[95vh] overflow-auto rounded-2xl">
+            <div className={dd.lightboxFrame} onClick={(event) => event.stopPropagation()}>
               <img
                 src={lightboxImage}
                 alt="Full resolution inspection"
-                className="w-full h-auto object-contain block mx-auto rounded-xl shadow-2xl"
+                className={dd.lightboxImage}
               />
               <button
+                type="button"
                 onClick={() => setLightboxImage(null)}
-                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/80 text-white flex items-center justify-center text-lg font-bold border border-white/20 hover:bg-black"
+                className={dd.lightboxClose}
+                aria-label="Close full-size image"
               >
-                ✕
+                <span className="material-symbols-outlined">close</span>
               </button>
             </div>
           </div>

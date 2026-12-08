@@ -100,7 +100,10 @@ export default function LandingPageDesignsAdmin() {
   const [newTagInput, setNewTagInput] = useState("");
   const [newIncludedInput, setNewIncludedInput] = useState("");
   const [newTechInput, setNewTechInput] = useState("");
-  const [uploadingImage, setUploadingImage] = useState(false);
+  // Keep a count because several responsive captures can upload concurrently.
+  // A single boolean can otherwise allow saving after the first upload finishes.
+  const [pendingImageUploads, setPendingImageUploads] = useState(0);
+  const uploadingImage = pendingImageUploads > 0;
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [isCreatingCategoryFromDesign, setIsCreatingCategoryFromDesign] = useState(false);
@@ -307,6 +310,10 @@ export default function LandingPageDesignsAdmin() {
   // ── SAVE DESIGN ──
   const handleSaveDesign = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingImage) {
+      showNotification("Please wait for every image upload to finish before saving.", "error");
+      return;
+    }
     if (!editingDesign.title || !editingDesign.slug) {
       showNotification("Title and Slug are required.", "error");
       return;
@@ -467,7 +474,7 @@ export default function LandingPageDesignsAdmin() {
   ) => {
     const files = e.target.files;
     if (!files || !files.length) return;
-    setUploadingImage(true);
+    setPendingImageUploads((count) => count + 1);
     try {
       if (field === "howItWorksVideo") {
         const url = await uploadStorageAsset(files[0], "marketplace/walkthrough", "how_it_works", 100 * 1024 * 1024);
@@ -496,7 +503,7 @@ export default function LandingPageDesignsAdmin() {
     } catch (err: any) {
       showNotification(err.message || "Upload failed.", "error");
     } finally {
-      setUploadingImage(false);
+      setPendingImageUploads((count) => Math.max(0, count - 1));
     }
   };
 
@@ -1723,9 +1730,16 @@ export default function LandingPageDesignsAdmin() {
                         type="url"
                         placeholder="Or desktop image URL"
                         value={editingDesign.desktopScreenshot || ""}
-                        onChange={(e) => setEditingDesign({ ...editingDesign, desktopScreenshot: e.target.value })}
+                        onChange={(e) => {
+                          const desktopScreenshot = e.target.value;
+                          setEditingDesign((current) => ({ ...current, desktopScreenshot }));
+                        }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
+                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.desktopScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
+                        <span className="material-symbols-outlined text-xs">{editingDesign.desktopScreenshot ? "check_circle" : "info"}</span>
+                        {editingDesign.desktopScreenshot ? "Desktop capture ready to save" : "Optional desktop capture"}
+                      </p>
                     </div>
                   </div>
 
@@ -1742,9 +1756,16 @@ export default function LandingPageDesignsAdmin() {
                         type="url"
                         placeholder="Or laptop image URL"
                         value={editingDesign.laptopScreenshot || ""}
-                        onChange={(e) => setEditingDesign({ ...editingDesign, laptopScreenshot: e.target.value })}
+                        onChange={(e) => {
+                          const laptopScreenshot = e.target.value;
+                          setEditingDesign((current) => ({ ...current, laptopScreenshot }));
+                        }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
+                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.laptopScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
+                        <span className="material-symbols-outlined text-xs">{editingDesign.laptopScreenshot ? "check_circle" : "info"}</span>
+                        {editingDesign.laptopScreenshot ? "Laptop capture ready to save" : "Optional laptop capture"}
+                      </p>
                     </div>
                   </div>
 
@@ -1761,9 +1782,16 @@ export default function LandingPageDesignsAdmin() {
                         type="url"
                         placeholder="Or tablet image URL"
                         value={editingDesign.tabletScreenshot || ""}
-                        onChange={(e) => setEditingDesign({ ...editingDesign, tabletScreenshot: e.target.value })}
+                        onChange={(e) => {
+                          const tabletScreenshot = e.target.value;
+                          setEditingDesign((current) => ({ ...current, tabletScreenshot }));
+                        }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
+                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.tabletScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
+                        <span className="material-symbols-outlined text-xs">{editingDesign.tabletScreenshot ? "check_circle" : "info"}</span>
+                        {editingDesign.tabletScreenshot ? "Tablet capture ready to save" : "Optional tablet capture"}
+                      </p>
                     </div>
                   </div>
 
@@ -1780,9 +1808,16 @@ export default function LandingPageDesignsAdmin() {
                         type="url"
                         placeholder="Or mobile image URL"
                         value={editingDesign.mobileScreenshot || ""}
-                        onChange={(e) => setEditingDesign({ ...editingDesign, mobileScreenshot: e.target.value })}
+                        onChange={(e) => {
+                          const mobileScreenshot = e.target.value;
+                          setEditingDesign((current) => ({ ...current, mobileScreenshot }));
+                        }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
+                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.mobileScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
+                        <span className="material-symbols-outlined text-xs">{editingDesign.mobileScreenshot ? "check_circle" : "info"}</span>
+                        {editingDesign.mobileScreenshot ? "Mobile capture ready to save" : "Optional mobile capture"}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -2224,7 +2259,7 @@ export default function LandingPageDesignsAdmin() {
                   disabled={saving || uploadingImage}
                   className="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#2cecf7] text-[#02040a] hover:bg-[#2cecf7]/90 disabled:opacity-50 shadow-[0_0_20px_rgba(44,236,247,0.3)]"
                 >
-                  {saving ? "Saving Design..." : "Save & Publish Design"}
+                  {uploadingImage ? "Uploading captures..." : saving ? "Saving Design..." : "Save & Publish Design"}
                 </button>
               </div>
             </form>

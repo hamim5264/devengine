@@ -28,6 +28,8 @@ import type {
 import { DEFAULT_MARKETPLACE_SETTINGS } from "@/types/marketplace";
 
 type ActiveTab = "designs" | "categories" | "orders" | "reviews" | "analytics" | "settings";
+type FileUploadField = "thumbnailUrl" | "desktopScreenshot" | "laptopScreenshot" | "tabletScreenshot" | "mobileScreenshot" | "gallery" | "videoUrl" | "howItWorksVideo";
+type UploadProgress = { isUploading: boolean; percentage: number };
 
 const INITIAL_DESIGN: Partial<LandingDesign> = {
   title: "",
@@ -103,6 +105,7 @@ export default function LandingPageDesignsAdmin() {
   // Keep a count because several responsive captures can upload concurrently.
   // A single boolean can otherwise allow saving after the first upload finishes.
   const [pendingImageUploads, setPendingImageUploads] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState<Partial<Record<FileUploadField, UploadProgress>>>({});
   const uploadingImage = pendingImageUploads > 0;
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -335,6 +338,7 @@ export default function LandingPageDesignsAdmin() {
       await adminSaveDesign(payload);
       showNotification(`Design "${payload.title}" saved successfully!`);
       setIsDesignModalOpen(false);
+      setUploadProgress({});
       void loadData();
     } catch (err: any) {
       showNotification(err.message || "Failed to save design.", "error");
@@ -468,22 +472,71 @@ export default function LandingPageDesignsAdmin() {
   };
 
   // ── IMAGE & VIDEO UPLOAD HELPER ──
+  const clearUploadProgress = (field: FileUploadField) => {
+    setUploadProgress((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const renderCaptureUploadStatus = (
+    field: "desktopScreenshot" | "laptopScreenshot" | "tabletScreenshot" | "mobileScreenshot",
+    label: string,
+    hasCapture: boolean,
+  ) => {
+    const status = uploadProgress[field];
+    if (status?.isUploading) {
+      return (
+        <div className="space-y-1.5 rounded-lg border border-[#2cecf7]/35 bg-[#2cecf7]/[0.08] px-2.5 py-2" role="status" aria-live="polite">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[var(--devengine-text)]">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="material-symbols-outlined animate-spin text-xs text-[#2cecf7]">progress_activity</span>
+              <span className="truncate">Uploading {label} capture</span>
+            </span>
+            <span className="shrink-0 font-mono text-[#2cecf7]">{status.percentage}%</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--devengine-border)]" aria-hidden="true">
+            <div className="h-full rounded-full bg-[#2cecf7] transition-[width] duration-200" style={{ width: `${status.percentage}%` }} />
+          </div>
+        </div>
+      );
+    }
+
+    const completed = status?.percentage === 100;
+    return (
+      <p className={`flex items-center gap-1 text-[10px] ${hasCapture ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
+        <span className="material-symbols-outlined text-xs">{hasCapture ? "check_circle" : "info"}</span>
+        {completed ? `${label} capture uploaded · 100% ready to save` : hasCapture ? `${label} capture ready to save` : `Optional ${label.toLowerCase()} capture`}
+      </p>
+    );
+  };
+
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    field: "thumbnailUrl" | "desktopScreenshot" | "laptopScreenshot" | "tabletScreenshot" | "mobileScreenshot" | "gallery" | "videoUrl" | "howItWorksVideo"
+    field: FileUploadField,
   ) => {
     const files = e.target.files;
     if (!files || !files.length) return;
+    setUploadProgress((current) => ({ ...current, [field]: { isUploading: true, percentage: 0 } }));
     setPendingImageUploads((count) => count + 1);
     try {
+      const upload = (file: File, folder: string, prefix: string, maxBytes?: number) =>
+        uploadStorageAsset(file, folder, prefix, maxBytes, (percentage) => {
+          setUploadProgress((current) => ({
+            ...current,
+            [field]: { isUploading: true, percentage: Math.min(100, Math.max(0, percentage)) },
+          }));
+        });
+
       if (field === "howItWorksVideo") {
-        const url = await uploadStorageAsset(files[0], "marketplace/walkthrough", "how_it_works", 100 * 1024 * 1024);
+        const url = await upload(files[0], "marketplace/walkthrough", "how_it_works", 100 * 1024 * 1024);
         setSettings((prev) => ({ ...prev, howItWorksVideoUrl: url }));
         showNotification("How It Works video uploaded to Firebase Storage!");
       } else if (field === "gallery") {
         const uploadedUrls: string[] = [];
         for (let i = 0; i < files.length; i++) {
-          const url = await uploadStorageAsset(files[i], "marketplace/designs", `gallery_${i}`);
+          const url = await upload(files[i], "marketplace/designs", `gallery_${i}`);
           uploadedUrls.push(url);
         }
         setEditingDesign((prev) => ({
@@ -492,18 +545,21 @@ export default function LandingPageDesignsAdmin() {
         }));
         showNotification(`${uploadedUrls.length} screenshot(s) uploaded!`);
       } else if (field === "videoUrl") {
-        const url = await uploadStorageAsset(files[0], "marketplace/videos", "motion_preview", 50 * 1024 * 1024);
+        const url = await upload(files[0], "marketplace/videos", "motion_preview", 50 * 1024 * 1024);
         setEditingDesign((prev) => ({ ...prev, videoUrl: url }));
         showNotification("Motion video uploaded to Firebase Storage!");
       } else {
-        const url = await uploadStorageAsset(files[0], "marketplace/designs", field);
+        const url = await upload(files[0], "marketplace/designs", field);
         setEditingDesign((prev) => ({ ...prev, [field]: url }));
         showNotification("Image uploaded to Firebase Storage!");
       }
+      setUploadProgress((current) => ({ ...current, [field]: { isUploading: false, percentage: 100 } }));
     } catch (err: any) {
+      clearUploadProgress(field);
       showNotification(err.message || "Upload failed.", "error");
     } finally {
       setPendingImageUploads((count) => Math.max(0, count - 1));
+      e.target.value = "";
     }
   };
 
@@ -563,6 +619,7 @@ export default function LandingPageDesignsAdmin() {
             <button
               onClick={() => {
                 setEditingDesign(INITIAL_DESIGN);
+                setUploadProgress({});
                 setIsDesignModalOpen(true);
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2cecf7] text-[#02040a] hover:bg-[#2cecf7]/90 transition-all shadow-[0_0_20px_rgba(44,236,247,0.25)]"
@@ -690,6 +747,7 @@ export default function LandingPageDesignsAdmin() {
                 <button
                   onClick={() => {
                     setEditingDesign(INITIAL_DESIGN);
+                    setUploadProgress({});
                     setIsDesignModalOpen(true);
                   }}
                   className="mt-4 px-4 py-2 bg-[#2cecf7] text-[#02040a] font-bold text-xs rounded-xl"
@@ -820,6 +878,7 @@ export default function LandingPageDesignsAdmin() {
                             <button
                               onClick={() => {
                                 setEditingDesign(design);
+                                setUploadProgress({});
                                 setIsDesignModalOpen(true);
                               }}
                               className="p-1.5 rounded-lg border border-[var(--devengine-border)] hover:border-[#2cecf7] text-[var(--devengine-muted)] hover:text-[#2cecf7] transition-colors"
@@ -1420,7 +1479,10 @@ export default function LandingPageDesignsAdmin() {
                 </p>
               </div>
               <button
-                onClick={() => setIsDesignModalOpen(false)}
+                onClick={() => {
+                  setIsDesignModalOpen(false);
+                  setUploadProgress({});
+                }}
                 className="p-2 rounded-xl text-[var(--devengine-muted)] hover:text-[var(--devengine-text)]"
               >
                 ✕
@@ -1732,14 +1794,12 @@ export default function LandingPageDesignsAdmin() {
                         value={editingDesign.desktopScreenshot || ""}
                         onChange={(e) => {
                           const desktopScreenshot = e.target.value;
+                          clearUploadProgress("desktopScreenshot");
                           setEditingDesign((current) => ({ ...current, desktopScreenshot }));
                         }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
-                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.desktopScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
-                        <span className="material-symbols-outlined text-xs">{editingDesign.desktopScreenshot ? "check_circle" : "info"}</span>
-                        {editingDesign.desktopScreenshot ? "Desktop capture ready to save" : "Optional desktop capture"}
-                      </p>
+                      {renderCaptureUploadStatus("desktopScreenshot", "Desktop", Boolean(editingDesign.desktopScreenshot))}
                     </div>
                   </div>
 
@@ -1758,14 +1818,12 @@ export default function LandingPageDesignsAdmin() {
                         value={editingDesign.laptopScreenshot || ""}
                         onChange={(e) => {
                           const laptopScreenshot = e.target.value;
+                          clearUploadProgress("laptopScreenshot");
                           setEditingDesign((current) => ({ ...current, laptopScreenshot }));
                         }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
-                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.laptopScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
-                        <span className="material-symbols-outlined text-xs">{editingDesign.laptopScreenshot ? "check_circle" : "info"}</span>
-                        {editingDesign.laptopScreenshot ? "Laptop capture ready to save" : "Optional laptop capture"}
-                      </p>
+                      {renderCaptureUploadStatus("laptopScreenshot", "Laptop", Boolean(editingDesign.laptopScreenshot))}
                     </div>
                   </div>
 
@@ -1784,14 +1842,12 @@ export default function LandingPageDesignsAdmin() {
                         value={editingDesign.tabletScreenshot || ""}
                         onChange={(e) => {
                           const tabletScreenshot = e.target.value;
+                          clearUploadProgress("tabletScreenshot");
                           setEditingDesign((current) => ({ ...current, tabletScreenshot }));
                         }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
-                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.tabletScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
-                        <span className="material-symbols-outlined text-xs">{editingDesign.tabletScreenshot ? "check_circle" : "info"}</span>
-                        {editingDesign.tabletScreenshot ? "Tablet capture ready to save" : "Optional tablet capture"}
-                      </p>
+                      {renderCaptureUploadStatus("tabletScreenshot", "Tablet", Boolean(editingDesign.tabletScreenshot))}
                     </div>
                   </div>
 
@@ -1810,14 +1866,12 @@ export default function LandingPageDesignsAdmin() {
                         value={editingDesign.mobileScreenshot || ""}
                         onChange={(e) => {
                           const mobileScreenshot = e.target.value;
+                          clearUploadProgress("mobileScreenshot");
                           setEditingDesign((current) => ({ ...current, mobileScreenshot }));
                         }}
                         className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                       />
-                      <p className={`flex items-center gap-1 text-[10px] ${editingDesign.mobileScreenshot ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--devengine-muted)]"}`}>
-                        <span className="material-symbols-outlined text-xs">{editingDesign.mobileScreenshot ? "check_circle" : "info"}</span>
-                        {editingDesign.mobileScreenshot ? "Mobile capture ready to save" : "Optional mobile capture"}
-                      </p>
+                      {renderCaptureUploadStatus("mobileScreenshot", "Mobile", Boolean(editingDesign.mobileScreenshot))}
                     </div>
                   </div>
                 </div>
@@ -2249,7 +2303,10 @@ export default function LandingPageDesignsAdmin() {
               <div className="pt-6 border-t border-[var(--devengine-border)] flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsDesignModalOpen(false)}
+                  onClick={() => {
+                    setIsDesignModalOpen(false);
+                    setUploadProgress({});
+                  }}
                   className="px-5 py-2.5 rounded-xl border border-[var(--devengine-border)] text-xs font-semibold hover:bg-[var(--devengine-raised)]"
                 >
                   Cancel

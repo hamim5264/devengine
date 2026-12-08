@@ -2072,7 +2072,7 @@ export default function LandingPageDesignsAdmin() {
                         reviews.filter((review) => review.designId === editingDesign.id).slice(0, 5).map((review) => (
                           <span key={review.id} className="inline-flex items-center gap-1.5 rounded-full border border-[#2cecf7]/25 bg-[#2cecf7]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--devengine-text)]">
                             <span className="material-symbols-outlined text-sm text-amber-400">star</span>
-                            {review.rating}.0 · {review.reviewerName}
+                            {review.rating}.0 · {review.customerName}
                           </span>
                         ))
                       ) : (

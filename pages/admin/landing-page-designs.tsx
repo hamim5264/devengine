@@ -45,10 +45,12 @@ const INITIAL_DESIGN: Partial<LandingDesign> = {
   thumbnailUrl: "",
   previewImages: [],
   desktopScreenshot: "",
+  laptopScreenshot: "",
   tabletScreenshot: "",
   mobileScreenshot: "",
   videoUrl: "",
   liveDemoUrl: "",
+  isLivePreviewLocked: false,
   deliveryType: "download_link",
   deliveryFileUrl: "",
   whatsIncluded: [
@@ -101,6 +103,7 @@ export default function LandingPageDesignsAdmin() {
   const [uploadingImage, setUploadingImage] = useState(false);
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isCreatingCategoryFromDesign, setIsCreatingCategoryFromDesign] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Partial<DesignCategory>>({
     name: "",
     slug: "",
@@ -127,6 +130,49 @@ export default function LandingPageDesignsAdmin() {
   const showNotification = (message: string, type: "success" | "error" = "success") => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 4500);
+  };
+
+  const normalizeDelimitedItems = (items: string[] = [], lowerCase = false) => {
+    const seen = new Set<string>();
+    return items
+      .flatMap((item) => String(item || "").split(","))
+      .map((item) => item.trim())
+      .map((item) => (lowerCase ? item.toLowerCase() : item))
+      .filter((item) => {
+        const key = item.toLowerCase();
+        if (!item || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  };
+
+  const addDelimitedDesignItems = (
+    field: "tags" | "whatsIncluded" | "technologies",
+    value: string,
+  ) => {
+    if (!value.trim()) return;
+    setEditingDesign((current) => ({
+      ...current,
+      [field]: normalizeDelimitedItems(
+        [...(current[field] || []), value],
+        field === "tags",
+      ),
+    }));
+  };
+
+  const openManualReviewForDesign = (design: Partial<LandingDesign>) => {
+    if (!design.id) {
+      showNotification("Save this design first, then you can add optional manual reviews.", "error");
+      return;
+    }
+    setManualReviewDesignId(design.id);
+    setManualReviewName("");
+    setManualReviewEmail("");
+    setManualReviewRating(5);
+    setManualReviewComment("");
+    setManualReviewVerified(true);
+    setManualReviewDate(new Date().toISOString().split("T")[0]);
+    setIsManualReviewModalOpen(true);
   };
 
   const handleSeedDefaults = async () => {
@@ -274,6 +320,9 @@ export default function LandingPageDesignsAdmin() {
         price: Number(editingDesign.price) || 0,
         originalPrice: Number(editingDesign.originalPrice) || Number(editingDesign.price) || 0,
         displayOrder: Number(editingDesign.displayOrder) || 0,
+        tags: normalizeDelimitedItems(editingDesign.tags || [], true),
+        whatsIncluded: normalizeDelimitedItems(editingDesign.whatsIncluded || []),
+        technologies: normalizeDelimitedItems(editingDesign.technologies || []),
       };
 
       await adminSaveDesign(payload);
@@ -331,13 +380,25 @@ export default function LandingPageDesignsAdmin() {
     }
     setSaving(true);
     try {
-      await adminSaveCategory({
+      const result = await adminSaveCategory({
         ...editingCategory,
         displayOrder: Number(editingCategory.displayOrder) || 0,
       });
+      const savedCategory = result.category;
+      setCategories((current) =>
+        [...current.filter((category) => category.id !== savedCategory.id && category.slug !== savedCategory.slug), savedCategory]
+          .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name)),
+      );
+      if (isCreatingCategoryFromDesign) {
+        setEditingDesign((current) => ({
+          ...current,
+          category: savedCategory.slug,
+          categoryName: savedCategory.name,
+        }));
+        setIsCreatingCategoryFromDesign(false);
+      }
       showNotification(`Category "${editingCategory.name}" saved!`);
       setIsCategoryModalOpen(false);
-      void loadData();
     } catch (err: any) {
       showNotification(err.message || "Failed to save category.", "error");
     } finally {
@@ -402,7 +463,7 @@ export default function LandingPageDesignsAdmin() {
   // ── IMAGE & VIDEO UPLOAD HELPER ──
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    field: "thumbnailUrl" | "desktopScreenshot" | "tabletScreenshot" | "mobileScreenshot" | "gallery" | "videoUrl" | "howItWorksVideo"
+    field: "thumbnailUrl" | "desktopScreenshot" | "laptopScreenshot" | "tabletScreenshot" | "mobileScreenshot" | "gallery" | "videoUrl" | "howItWorksVideo"
   ) => {
     const files = e.target.files;
     if (!files || !files.length) return;
@@ -799,6 +860,7 @@ export default function LandingPageDesignsAdmin() {
 
               <button
                 onClick={() => {
+                  setIsCreatingCategoryFromDesign(false);
                   setEditingCategory({
                     name: "",
                     slug: "",
@@ -851,6 +913,7 @@ export default function LandingPageDesignsAdmin() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => {
+                          setIsCreatingCategoryFromDesign(false);
                           setEditingCategory(cat);
                           setIsCategoryModalOpen(true);
                         }}
@@ -1421,7 +1484,28 @@ export default function LandingPageDesignsAdmin() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-semibold mb-1">Category</label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label className="block font-semibold">Category</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCreatingCategoryFromDesign(true);
+                          setEditingCategory({
+                            name: "",
+                            slug: "",
+                            description: "",
+                            icon: "category",
+                            displayOrder: categories.length + 1,
+                            isActive: true,
+                          });
+                          setIsCategoryModalOpen(true);
+                        }}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-[#2cecf7]/35 bg-[#2cecf7]/10 px-2 text-[11px] font-bold text-[#2cecf7] transition-colors hover:bg-[#2cecf7]/20"
+                      >
+                        <span className="material-symbols-outlined text-sm">add</span>
+                        Add category
+                      </button>
+                    </div>
                     <select
                       value={editingDesign.category || "saas"}
                       onChange={(e) => {
@@ -1460,6 +1544,7 @@ export default function LandingPageDesignsAdmin() {
                 {/* Tags input */}
                 <div>
                   <label className="block font-semibold mb-1">Tags</label>
+                  <p className="mb-2 text-[11px] text-[var(--devengine-muted)]">Separate multiple tags with commas. Each tag will be saved on its own.</p>
                   <div className="flex gap-2 mb-2 flex-wrap">
                     {(editingDesign.tags || []).map((tag, i) => (
                       <span
@@ -1485,19 +1570,14 @@ export default function LandingPageDesignsAdmin() {
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="Add tag and press Enter"
+                      placeholder="Add tags separated by commas"
                       value={newTagInput}
                       onChange={(e) => setNewTagInput(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          if (newTagInput.trim()) {
-                            setEditingDesign({
-                              ...editingDesign,
-                              tags: [...(editingDesign.tags || []), newTagInput.trim().toLowerCase()],
-                            });
-                            setNewTagInput("");
-                          }
+                          addDelimitedDesignItems("tags", newTagInput);
+                          setNewTagInput("");
                         }
                       }}
                       className="flex-1 px-4 py-2 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)] focus:outline-none focus:border-[#2cecf7]"
@@ -1505,13 +1585,8 @@ export default function LandingPageDesignsAdmin() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (newTagInput.trim()) {
-                          setEditingDesign({
-                            ...editingDesign,
-                            tags: [...(editingDesign.tags || []), newTagInput.trim().toLowerCase()],
-                          });
-                          setNewTagInput("");
-                        }
+                        addDelimitedDesignItems("tags", newTagInput);
+                        setNewTagInput("");
                       }}
                       className="px-4 py-2 bg-[var(--devengine-raised)] border border-[var(--devengine-border)] hover:border-[#2cecf7] rounded-xl text-xs font-semibold"
                     >
@@ -1628,10 +1703,15 @@ export default function LandingPageDesignsAdmin() {
                   </div>
                 </div>
 
-                {/* Desktop, Tablet, and Mobile Screenshots */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                {/* Optional responsive design captures */}
+                <div>
+                  <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="font-semibold">Responsive design captures <span className="font-normal text-[var(--devengine-muted)]">(all optional)</span></p>
+                    <p className="text-[11px] text-[var(--devengine-muted)]">Upload or paste any combination. The public gallery preserves each image's natural proportions.</p>
+                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2">
                   <div>
-                    <label className="block font-semibold mb-1">Desktop Device Mockup</label>
+                    <label className="block font-semibold mb-1">Desktop Device Mockup <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span></label>
                     <div className="space-y-1">
                       <input
                         type="file"
@@ -1650,7 +1730,26 @@ export default function LandingPageDesignsAdmin() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1">Tablet Device Mockup</label>
+                    <label className="block font-semibold mb-1">Laptop Device Mockup <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span></label>
+                    <div className="space-y-1">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleFileUpload(e, "laptopScreenshot")}
+                        className="text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#2cecf7] file:text-[#02040a]"
+                      />
+                      <input
+                        type="url"
+                        placeholder="Or laptop image URL"
+                        value={editingDesign.laptopScreenshot || ""}
+                        onChange={(e) => setEditingDesign({ ...editingDesign, laptopScreenshot: e.target.value })}
+                        className="w-full px-3 py-1.5 rounded-lg bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Tablet Device Mockup <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span></label>
                     <div className="space-y-1">
                       <input
                         type="file"
@@ -1669,7 +1768,7 @@ export default function LandingPageDesignsAdmin() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1">Mobile Device Mockup</label>
+                    <label className="block font-semibold mb-1">Mobile Device Mockup <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span></label>
                     <div className="space-y-1">
                       <input
                         type="file"
@@ -1686,6 +1785,7 @@ export default function LandingPageDesignsAdmin() {
                       />
                     </div>
                   </div>
+                </div>
                 </div>
 
                 {/* Video / Motion Showcase */}
@@ -1790,7 +1890,7 @@ export default function LandingPageDesignsAdmin() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-semibold mb-1">Live Preview Demo URL</label>
+                    <label className="block font-semibold mb-1">Live Preview Demo URL <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span></label>
                     <input
                       type="url"
                       placeholder="https://preview.devenginehq.com/landing/demo-1"
@@ -1815,6 +1915,19 @@ export default function LandingPageDesignsAdmin() {
                   </div>
                 </div>
 
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] p-3 transition-colors hover:border-[#2cecf7]/55">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingDesign.isLivePreviewLocked)}
+                    onChange={(e) => setEditingDesign({ ...editingDesign, isLivePreviewLocked: e.target.checked })}
+                    className="mt-0.5 rounded border-[var(--devengine-border)] text-[#2cecf7]"
+                  />
+                  <span>
+                    <span className="block text-xs font-bold">Lock the full live preview</span>
+                    <span className="mt-0.5 block text-[11px] text-[var(--devengine-muted)]">Visitors will see “Please purchase to see the full preview” before the demo opens. Leave unchecked for a public preview.</span>
+                  </span>
+                </label>
+
                 <div>
                   <label className="block font-semibold mb-1">Deliverable Asset / Secret Access URL</label>
                   <input
@@ -1829,6 +1942,7 @@ export default function LandingPageDesignsAdmin() {
                 {/* What's Included */}
                 <div>
                   <label className="block font-semibold mb-1">What's Included List</label>
+                  <p className="mb-2 text-[11px] text-[var(--devengine-muted)]">Separate multiple items with commas to add each one as a separate package item.</p>
                   <div className="space-y-1.5 mb-2">
                     {(editingDesign.whatsIncluded || []).map((item, i) => (
                       <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-[var(--devengine-raised)]">
@@ -1854,19 +1968,14 @@ export default function LandingPageDesignsAdmin() {
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="Add an included feature (e.g. Framer Motion source code)"
+                      placeholder="Add one or more items separated by commas"
                       value={newIncludedInput}
                       onChange={(e) => setNewIncludedInput(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          if (newIncludedInput.trim()) {
-                            setEditingDesign({
-                              ...editingDesign,
-                              whatsIncluded: [...(editingDesign.whatsIncluded || []), newIncludedInput.trim()],
-                            });
-                            setNewIncludedInput("");
-                          }
+                          addDelimitedDesignItems("whatsIncluded", newIncludedInput);
+                          setNewIncludedInput("");
                         }
                       }}
                       className="flex-1 px-4 py-2 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
@@ -1874,13 +1983,8 @@ export default function LandingPageDesignsAdmin() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (newIncludedInput.trim()) {
-                          setEditingDesign({
-                            ...editingDesign,
-                            whatsIncluded: [...(editingDesign.whatsIncluded || []), newIncludedInput.trim()],
-                          });
-                          setNewIncludedInput("");
-                        }
+                        addDelimitedDesignItems("whatsIncluded", newIncludedInput);
+                        setNewIncludedInput("");
                       }}
                       className="px-4 py-2 bg-[var(--devengine-raised)] border border-[var(--devengine-border)] rounded-xl text-xs font-semibold"
                     >
@@ -1892,6 +1996,7 @@ export default function LandingPageDesignsAdmin() {
                 {/* Technologies */}
                 <div>
                   <label className="block font-semibold mb-1">Technologies Used</label>
+                  <p className="mb-2 text-[11px] text-[var(--devengine-muted)]">Separate technologies with commas to create individual technology labels.</p>
                   <div className="flex gap-2 mb-2 flex-wrap">
                     {(editingDesign.technologies || []).map((tech, i) => (
                       <span
@@ -1923,13 +2028,8 @@ export default function LandingPageDesignsAdmin() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          if (newTechInput.trim()) {
-                            setEditingDesign({
-                              ...editingDesign,
-                              technologies: [...(editingDesign.technologies || []), newTechInput.trim()],
-                            });
-                            setNewTechInput("");
-                          }
+                          addDelimitedDesignItems("technologies", newTechInput);
+                          setNewTechInput("");
                         }
                       }}
                       className="flex-1 px-4 py-2 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
@@ -1937,19 +2037,51 @@ export default function LandingPageDesignsAdmin() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (newTechInput.trim()) {
-                          setEditingDesign({
-                            ...editingDesign,
-                            technologies: [...(editingDesign.technologies || []), newTechInput.trim()],
-                          });
-                          setNewTechInput("");
-                        }
+                        addDelimitedDesignItems("technologies", newTechInput);
+                        setNewTechInput("");
                       }}
                       className="px-4 py-2 bg-[var(--devengine-raised)] border border-[var(--devengine-border)] rounded-xl text-xs font-semibold"
                     >
                       Add
                     </button>
                   </div>
+                </div>
+
+                <div className="rounded-2xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="flex items-center gap-2 text-xs font-bold">
+                        <span className="material-symbols-outlined text-[#2cecf7]">rate_review</span>
+                        Manual customer reviews <span className="font-normal text-[var(--devengine-muted)]">(Optional)</span>
+                      </p>
+                      <p className="mt-1 text-[11px] text-[var(--devengine-muted)]">Add as many verified reviews as you want for this design.</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!editingDesign.id}
+                      onClick={() => openManualReviewForDesign(editingDesign)}
+                      className="inline-flex min-h-9 items-center justify-center gap-1 rounded-xl bg-[#2cecf7] px-3 text-xs font-bold text-[#02040a] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-base">add</span>
+                      Add manual review
+                    </button>
+                  </div>
+                  {editingDesign.id ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {reviews.filter((review) => review.designId === editingDesign.id).length ? (
+                        reviews.filter((review) => review.designId === editingDesign.id).slice(0, 5).map((review) => (
+                          <span key={review.id} className="inline-flex items-center gap-1.5 rounded-full border border-[#2cecf7]/25 bg-[#2cecf7]/10 px-2.5 py-1 text-[11px] font-semibold text-[var(--devengine-text)]">
+                            <span className="material-symbols-outlined text-sm text-amber-400">star</span>
+                            {review.rating}.0 · {review.reviewerName}
+                          </span>
+                        ))
+                      ) : (
+                        <p className="text-[11px] text-[var(--devengine-muted)]">No manual reviews have been added yet.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-[11px] text-[var(--devengine-muted)]">Save this new design first, then add optional customer reviews.</p>
+                  )}
                 </div>
               </div>
 
@@ -2102,14 +2234,17 @@ export default function LandingPageDesignsAdmin() {
 
       {/* ════════════════════ MODAL: CREATE / EDIT CATEGORY ════════════════════ */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[var(--devengine-surface)] border border-[var(--devengine-border)] rounded-3xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-[var(--devengine-border)]">
               <h2 className="text-lg font-bold">
                 {editingCategory.id ? "Edit Category" : "Create New Category"}
               </h2>
               <button
-                onClick={() => setIsCategoryModalOpen(false)}
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  setIsCreatingCategoryFromDesign(false);
+                }}
                 className="text-[var(--devengine-muted)] hover:text-[var(--devengine-text)]"
               >
                 ✕
@@ -2198,7 +2333,10 @@ export default function LandingPageDesignsAdmin() {
               <div className="pt-4 border-t border-[var(--devengine-border)] flex items-center justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsCategoryModalOpen(false)}
+                  onClick={() => {
+                    setIsCategoryModalOpen(false);
+                    setIsCreatingCategoryFromDesign(false);
+                  }}
                   className="px-4 py-2 rounded-xl border border-[var(--devengine-border)] text-xs font-semibold"
                 >
                   Cancel

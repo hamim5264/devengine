@@ -90,6 +90,7 @@
 
 /* ── Showcase frame with spinning gradient border ── */
 .frame { position:relative; border-radius:30px; padding:1.5px; isolation:isolate; }
+.frameNatural { width:fit-content; max-width:100%; margin-inline:auto; }
 .frame::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:conic-gradient(from var(--spin,0deg),rgba(44,236,247,.15),#2cecf7,rgba(129,140,248,.7),rgba(236,72,153,.45),rgba(44,236,247,.15)); animation:spinBorder 8s linear infinite; }
 .frame::after { content:""; position:absolute; inset:30px; z-index:-2; border-radius:inherit; background:rgba(44,236,247,.4); filter:blur(50px); opacity:.45; }
 .frameInner { border-radius:28.5px; background:var(--devengine-surface); padding:14px; }
@@ -104,6 +105,12 @@
 .liveTag::before { content:""; width:7px; height:7px; border-radius:50%; background:#10b981; animation:blink 1.4s ease-in-out infinite; }
 @keyframes blink { 50% { opacity:.25; } }
 .screen { position:relative; border-radius:20px; overflow:hidden; background:#000; animation:screenIn .5s cubic-bezier(.2,.8,.2,1); }
+.screenNatural { display:block; width:fit-content; max-width:100%; margin-inline:auto; border-radius:18px; box-shadow:0 16px 32px -24px rgba(2,8,23,.65); }
+.naturalPreviewButton { display:block; width:fit-content; max-width:100%; border-radius:inherit; overflow:hidden; }
+.naturalPreviewImage { display:block; width:auto; max-width:100%; height:auto; max-height:min(72vh,780px); object-fit:contain; border-radius:inherit; }
+.openFullSizeButton { position:absolute; right:16px; bottom:16px; display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:9px 14px; border:1px solid rgba(255,255,255,.42); border-radius:999px; background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(13,21,36,.42)); box-shadow:0 12px 26px rgba(2,8,23,.28),inset 0 1px 0 rgba(255,255,255,.38); color:#f8fbff; font-size:12px; font-weight:800; letter-spacing:.01em; text-shadow:0 1px 2px rgba(2,8,23,.55); backdrop-filter:blur(16px) saturate(150%); -webkit-backdrop-filter:blur(16px) saturate(150%); transition:transform .2s ease,background .2s ease,border-color .2s ease; }
+.naturalPreviewButton:hover .openFullSizeButton { transform:translateY(-2px); border-color:rgba(44,236,247,.8); background:linear-gradient(135deg,rgba(44,236,247,.34),rgba(13,21,36,.48)); }
+.naturalPreviewButton:focus-visible { outline:3px solid #2cecf7; outline-offset:4px; }
 @keyframes screenIn { from { opacity:.3; transform:scale(.985); } to { opacity:1; transform:none; } }
 .thumb { position:relative; flex:none; width:112px; aspect-ratio:16/10; border-radius:14px; overflow:hidden; border:2px solid var(--devengine-border); transition:transform .25s, border-color .25s, box-shadow .25s; cursor:pointer; }
 .thumb:hover { transform:translateY(-3px); border-color:#2cecf7; }
@@ -125,31 +132,32 @@
 :global(html.dark) .galleryEyebrow { color:#2cecf7; }
 .galleryHeading h2 { margin:0; color:var(--devengine-text); font-size:clamp(19px,2vw,25px); font-weight:900; letter-spacing:-.025em; }
 .galleryHeading > span { flex:none; padding:5px 9px; border:1px solid var(--devengine-border); border-radius:999px; color:var(--devengine-muted); background:var(--devengine-raised); font-size:11px; font-weight:800; }
-.galleryGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.galleryItem { position:relative; display:block; min-width:0; min-height:152px; overflow:hidden; border:1px solid var(--devengine-border); border-radius:18px; background:#06111d; cursor:zoom-in; isolation:isolate; transition:transform .32s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .32s; }
-.galleryItemLead { grid-column:span 2; min-height:clamp(220px,32vw,410px); }
-.galleryItem::after { content:""; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,transparent 45%,rgba(2,4,10,.84)); pointer-events:none; }
+.galleryGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:12px; align-items:start; }
+.galleryItem { position:relative; display:block; min-width:0; max-height:min(64vh,560px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--devengine-border); border-radius:18px; background:var(--devengine-raised); cursor:zoom-in; isolation:isolate; scrollbar-width:thin; scrollbar-color:rgba(44,236,247,.72) transparent; transition:transform .32s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .32s; }
+.galleryItem::-webkit-scrollbar { width:8px; height:8px; }
+.galleryItem::-webkit-scrollbar-track { background:transparent; }
+.galleryItem::-webkit-scrollbar-thumb { border:2px solid transparent; border-radius:999px; background:rgba(44,236,247,.72); background-clip:padding-box; }
 .galleryItem:hover { transform:translateY(-4px); border-color:#2cecf7; box-shadow:0 20px 32px -20px rgba(44,236,247,.8); }
-.galleryItem img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transition:transform .6s cubic-bezier(.2,.8,.2,1); }
-.galleryItem:hover img { transform:scale(1.055); }
-.galleryItemOverlay { position:absolute; inset:auto 0 0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:24px 14px 12px; color:#fff; font-size:12px; font-weight:800; text-align:left; }
+.galleryItem img { display:block; width:100%; height:auto; max-height:none; object-fit:initial; object-position:top; }
+.galleryItemOverlay { position:sticky; top:10px; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; width:calc(100% - 20px); min-height:36px; margin:10px 10px -46px; padding:8px 11px; border:1px solid rgba(255,255,255,.38); border-radius:12px; background:linear-gradient(135deg,rgba(7,19,34,.74),rgba(20,39,58,.46)); box-shadow:0 8px 22px rgba(2,8,23,.22),inset 0 1px 0 rgba(255,255,255,.2); color:#fff; font-size:12px; font-weight:800; text-align:left; backdrop-filter:blur(12px) saturate(140%); -webkit-backdrop-filter:blur(12px) saturate(140%); }
 .galleryItemOverlay :global(.material-symbols-outlined) { color:#2cecf7; font-size:19px; }
 
 /* The image itself determines the lightbox dimensions. No fixed aspect ratio
    means portrait, landscape, and long-form website captures all fit cleanly. */
-.lightboxBackdrop { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:clamp(16px,5vw,72px); overflow:auto; background:rgba(2,4,10,.94); backdrop-filter:blur(16px); cursor:zoom-out; }
-.lightboxFrame { position:relative; display:flex; width:fit-content; max-width:100%; max-height:100%; cursor:default; }
-.lightboxImage { display:block; width:auto; height:auto; max-width:100%; max-height:calc(100dvh - clamp(32px,10vw,144px)); border:1px solid rgba(255,255,255,.18); border-radius:20px; object-fit:contain; box-shadow:0 32px 90px rgba(0,0,0,.6); }
-.lightboxClose { position:absolute; top:14px; right:14px; display:grid; place-items:center; width:46px; height:46px; border:1px solid rgba(255,255,255,.42); border-radius:50%; background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.1)); color:#fff; box-shadow:0 10px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.42); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); transition:transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.lightboxBackdrop { position:fixed; inset:0; z-index:9999; display:block; padding:clamp(88px,12vh,152px) clamp(16px,4vw,64px) clamp(32px,6vh,88px); overflow-x:hidden; overflow-y:auto; background:rgba(2,4,10,.94); backdrop-filter:blur(16px); cursor:zoom-out; }
+.lightboxFrame { position:relative; display:block; width:fit-content; max-width:100%; margin:0 auto; cursor:default; }
+.lightboxImage { display:block; width:auto; height:auto; max-width:100%; max-height:none; border:1px solid rgba(255,255,255,.18); border-radius:20px; object-fit:contain; box-shadow:0 32px 90px rgba(0,0,0,.6); }
+.lightboxImageTall { max-width:min(72vw,760px); }
+.lightboxClose { position:fixed; top:calc(env(safe-area-inset-top, 0px) + clamp(18px,3vw,36px)); right:max(18px,env(safe-area-inset-right, 0px)); z-index:3; display:grid; place-items:center; width:46px; height:46px; border:1px solid rgba(255,255,255,.42); border-radius:50%; background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.1)); color:#fff; box-shadow:0 10px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.42); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); transition:transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease; }
 .lightboxClose:hover { transform:scale(1.08); border-color:rgba(44,236,247,.82); background:linear-gradient(135deg,rgba(44,236,247,.42),rgba(255,255,255,.18)); box-shadow:0 12px 34px rgba(0,0,0,.38),0 0 0 4px rgba(44,236,247,.12),inset 0 1px 0 rgba(255,255,255,.55); }
 .lightboxClose:focus-visible { outline:3px solid #2cecf7; outline-offset:3px; }
 .lightboxClose :global(.material-symbols-outlined) { font-size:20px; }
 @media (max-width:640px) { .thumb { width:92px; } .frameInner { padding:10px; } }
-@media (max-width:640px) { .galleryPanel { margin-top:14px; border-radius:20px; } .galleryGrid { gap:8px; } .galleryItem { min-height:118px; border-radius:14px; } .galleryItemLead { min-height:200px; } .galleryItemOverlay { padding:22px 10px 9px; font-size:10px; } .lightboxImage { border-radius:14px; max-height:calc(100dvh - 32px); } .lightboxClose { top:8px; right:8px; width:38px; height:38px; } }
+@media (max-width:640px) { .naturalPreviewImage { max-height:60vh; } .openFullSizeButton { right:10px; bottom:10px; min-height:36px; padding:8px 11px; font-size:11px; } .galleryPanel { margin-top:14px; border-radius:20px; } .galleryGrid { gap:8px; } .galleryItem { border-radius:14px; } .galleryItemOverlay { padding:22px 10px 9px; font-size:10px; } .lightboxBackdrop { padding:calc(env(safe-area-inset-top, 0px) + 76px) 12px 28px; } .lightboxImage, .lightboxImageTall { max-width:100%; border-radius:14px; } .lightboxClose { top:calc(env(safe-area-inset-top, 0px) + 12px); right:12px; width:38px; height:38px; } }
 
 /* ── License card ── */
-.license { position:relative; border-radius:30px; padding:1.5px; isolation:isolate; }
-.license::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; background:linear-gradient(160deg,#2cecf7,rgba(129,140,248,.6) 40%,var(--devengine-border) 70%); }
+.license { position:relative; overflow:hidden; border-radius:30px; padding:1.5px; isolation:isolate; background:linear-gradient(160deg,#2cecf7,rgba(129,140,248,.6) 40%,var(--devengine-border) 70%); }
+.license::before { content:none; }
 .licenseInner { position:relative; border-radius:28.5px; background:var(--devengine-surface); overflow:hidden; }
 .licenseInner::before { content:""; position:absolute; inset:0 0 auto 0; height:180px; background:radial-gradient(ellipse at 80% 0,rgba(44,236,247,.22),transparent 70%); pointer-events:none; }
 .ribbon { display:flex; align-items:center; justify-content:center; gap:8px; padding:9px 14px; font-size:12px; font-weight:900; letter-spacing:.04em; text-transform:uppercase; color:#02040a; background:linear-gradient(90deg,#2cecf7,#a5f3fc,#2cecf7); background-size:200% 100%; animation:ribbonFlow 4s linear infinite; }

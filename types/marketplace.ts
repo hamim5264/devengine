@@ -17,12 +17,14 @@ export interface LandingDesign {
   thumbnailUrl: string; // Main card preview
   previewImages: string[]; // High-res gallery screenshots for long-form scroll
   desktopScreenshot?: string;
+  laptopScreenshot?: string;
   tabletScreenshot?: string;
   mobileScreenshot?: string;
   videoUrl?: string; // YouTube, Vimeo, or direct MP4 motion video preview
 
   // Demo & Delivery
   liveDemoUrl?: string; // Clickable live preview demo
+  isLivePreviewLocked?: boolean; // Require a purchase before opening the live demo
   deliveryType: "download_link" | "figma_link" | "zip_file" | "github_repo";
   deliveryFileUrl?: string; // Protected delivery link or asset
   whatsIncluded: string[];

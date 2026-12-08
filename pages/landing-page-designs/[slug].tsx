@@ -55,6 +55,72 @@ function isDirectVideoUrl(url?: string): boolean {
   return Boolean(url && /\.(?:mp4|webm|ogg|ogv|mov)(?:[?#].*)?$/i.test(url));
 }
 
+function renderMarkdownInline(value: string) {
+  return value.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={index} className="font-extrabold">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return <code key={index} className="rounded bg-slate-950/8 px-1.5 py-0.5 font-mono text-[.88em] dark:bg-white/10">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
+function DesignMarkdown({ content }: { content: string }) {
+  const blocks: React.ReactNode[] = [];
+  const lines = content.replace(/\r/g, "").split("\n");
+  let listItems: string[] = [];
+
+  const flushList = () => {
+    if (!listItems.length) return;
+    const items = [...listItems];
+    listItems = [];
+    blocks.push(
+      <ul key={`list-${blocks.length}`} className="my-3 space-y-2 pl-5">
+        {items.map((item, index) => (
+          <li key={index} className="relative before:absolute before:-left-4 before:top-[.55em] before:h-1.5 before:w-1.5 before:rounded-full before:bg-[#2cecf7]">
+            {renderMarkdownInline(item)}
+          </li>
+        ))}
+      </ul>,
+    );
+  };
+
+  lines.forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      return;
+    }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushList();
+      const level = heading[1].length;
+      const className = level === 1
+        ? "mt-5 text-xl font-black tracking-tight"
+        : level === 2
+          ? "mt-4 text-lg font-extrabold"
+          : "mt-3 text-base font-bold";
+      blocks.push(<p key={`heading-${blocks.length}`} className={className}>{renderMarkdownInline(heading[2])}</p>);
+      return;
+    }
+    const listItem = line.match(/^(?:[-*•]|\d+\.)\s+(.+)$/);
+    if (listItem) {
+      listItems.push(listItem[1]);
+      return;
+    }
+    flushList();
+    blocks.push(<p key={`paragraph-${blocks.length}`} className="leading-relaxed">{renderMarkdownInline(line)}</p>);
+  });
+  flushList();
+
+  return <div className="space-y-3 text-sm leading-relaxed">{blocks}</div>;
+}
+
 export default function DesignDetail() {
   const router = useRouter();
   const { slug } = router.query;
@@ -64,9 +130,11 @@ export default function DesignDetail() {
   const [relatedDesigns, setRelatedDesigns] = useState<LandingDesign[]>([]);
   const [reviews, setReviews] = useState<DesignReview[]>([]);
 
-  // Active view tab in hero showcase: "preview" | "desktop" | "tablet" | "mobile" | "components"
-  const [activeView, setActiveView] = useState<"preview" | "desktop" | "tablet" | "mobile" | "components">("preview");
+  // Active view tab in hero showcase: "preview" | "desktop" | "laptop" | "tablet" | "mobile" | "components"
+  const [activeView, setActiveView] = useState<"preview" | "desktop" | "laptop" | "tablet" | "mobile" | "components">("preview");
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [lightboxImageIsTall, setLightboxImageIsTall] = useState(false);
+  const [isLivePreviewLockOpen, setIsLivePreviewLockOpen] = useState(false);
 
   // User state & favorites
   const [userUid, setUserUid] = useState<string | null>(null);
@@ -211,6 +279,14 @@ export default function DesignDetail() {
         imageUrl: design.thumbnailUrl,
       },
       {
+        key: "laptop" as const,
+        title: "Laptop Experience",
+        badge: "Laptop View",
+        icon: "laptop_mac",
+        desc: "A laptop-focused responsive composition with its own screen capture when supplied.",
+        imageUrl: design.laptopScreenshot || design.desktopScreenshot || design.thumbnailUrl,
+      },
+      {
         key: "mobile" as const,
         title: "Mobile Responsive View",
         badge: "Mobile View",
@@ -239,6 +315,7 @@ export default function DesignDetail() {
     const candidates = [
       { src: design.thumbnailUrl, label: "Main design preview" },
       { src: design.desktopScreenshot, label: "Desktop layout" },
+      { src: design.laptopScreenshot, label: "Laptop layout" },
       { src: design.tabletScreenshot, label: "Tablet layout" },
       { src: design.mobileScreenshot, label: "Mobile layout" },
       ...(design.previewImages || []).map((src, index) => ({
@@ -253,6 +330,29 @@ export default function DesignDetail() {
       if (!src || seen.has(src)) return assets;
       seen.add(src);
       assets.push({ id: `design-asset-${assets.length}`, src, label: asset.label });
+      return assets;
+    }, []);
+  }, [design]);
+
+  // Device captures are intentionally separate from the general asset rail.
+  // The public gallery should show only the responsive views an admin supplied,
+  // rather than repeating the main thumbnail or unrelated long-form imagery.
+  const deviceGallery = useMemo(() => {
+    if (!design) return [] as Array<{ id: string; src: string; label: string }>;
+
+    const candidates = [
+      { src: design.desktopScreenshot, label: "Desktop view" },
+      { src: design.laptopScreenshot, label: "Laptop view" },
+      { src: design.tabletScreenshot, label: "Tablet view" },
+      { src: design.mobileScreenshot, label: "Mobile view" },
+    ];
+
+    const seen = new Set<string>();
+    return candidates.reduce<Array<{ id: string; src: string; label: string }>>((assets, asset) => {
+      const src = asset.src?.trim();
+      if (!src || seen.has(src)) return assets;
+      seen.add(src);
+      assets.push({ id: `device-view-${assets.length}`, src, label: asset.label });
       return assets;
     }, []);
   }, [design]);
@@ -280,6 +380,15 @@ export default function DesignDetail() {
         url: design.mobileScreenshot,
         title: `${design.slug}-mobile.deven...`,
         badge: "Mobile Responsive",
+      });
+    }
+
+    if (design.laptopScreenshot && design.laptopScreenshot !== design.thumbnailUrl) {
+      list.push({
+        id: "laptop",
+        url: design.laptopScreenshot,
+        title: `${design.slug}-laptop.deven...`,
+        badge: "Laptop Experience",
       });
     }
 
@@ -326,6 +435,7 @@ export default function DesignDetail() {
   useEffect(() => {
     if (!lightboxImage) return;
 
+    setLightboxImageIsTall(false);
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setLightboxImage(null);
     };
@@ -576,6 +686,8 @@ export default function DesignDetail() {
   const directVideo = isDirectVideoUrl(design.videoUrl);
   const embedVideoUrl = directVideo ? null : getEmbeddableVideoUrl(design.videoUrl);
   const hasVideo = directVideo || Boolean(embedVideoUrl);
+  const thumbnailPreview = design.thumbnailUrl?.trim() || designGallery[0]?.src || "";
+  const isNaturalThumbnailPreview = activeView === "preview" && !hasVideo && Boolean(thumbnailPreview);
 
   // Display-only helpers (formatting existing values, no data changes)
   const currencySymbol = design.currency === "BDT" ? "৳" : "$";
@@ -593,10 +705,21 @@ export default function DesignDetail() {
     const total = ratedReviews.length;
     return { star, count: total ? count : star === 5 ? reviews.length || 5 : 0, percent: total ? Math.round((count / total) * 100) : star === 5 ? 100 : 0 };
   });
-  const activeViewLabel = { preview: hasVideo ? "Motion video" : "Design preview", desktop: "Desktop", tablet: "Tablet", mobile: "Mobile", components: "Components" }[activeView];
+  const activeViewLabel = { preview: hasVideo ? "Motion video" : "Design preview", desktop: "Desktop", laptop: "Laptop", tablet: "Tablet", mobile: "Mobile", components: "Components" }[activeView];
   const watchPreview = () => {
     setActiveView("preview");
     document.getElementById("design-showcase")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const openLivePreview = () => {
+    if (!design?.liveDemoUrl) {
+      watchPreview();
+      return;
+    }
+    if (design.isLivePreviewLocked) {
+      setIsLivePreviewLockOpen(true);
+      return;
+    }
+    window.open(design.liveDemoUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -753,9 +876,9 @@ export default function DesignDetail() {
                     <span>{design.isFree ? "Download Free" : `Buy now · ${currencySymbol}${priceLabel}`}</span>
                     <span className={`material-symbols-outlined ${dd.buyArrow}`}>arrow_forward</span>
                   </button>
-                  <button type="button" onClick={watchPreview} className={`${dd.ghostBtn} ${dd.glass} h-14 px-6 text-base`}>
-                    <span className={dd.playDot}><span className="material-symbols-outlined">play_arrow</span></span>
-                    Watch live preview
+                  <button type="button" onClick={openLivePreview} className={`${dd.ghostBtn} ${dd.glass} h-14 px-6 text-base`}>
+                    <span className={dd.playDot}><span className="material-symbols-outlined">{design.liveDemoUrl ? (design.isLivePreviewLocked ? "lock" : "open_in_new") : "play_arrow"}</span></span>
+                    {design.liveDemoUrl ? (design.isLivePreviewLocked ? "Unlock live preview" : "Open live preview") : "Watch design preview"}
                   </button>
                 </div>
 
@@ -892,9 +1015,10 @@ export default function DesignDetail() {
               <div className={dd.tabs} role="tablist" aria-label="Preview mode">
                 {[
                   { key: "preview" as const, label: hasVideo ? "Motion video" : "Design preview", icon: hasVideo ? "play_circle" : "image" },
-                  { key: "desktop" as const, label: "Desktop", icon: "desktop_windows" },
-                  { key: "tablet" as const, label: "Tablet", icon: "tablet_mac" },
-                  { key: "mobile" as const, label: "Mobile", icon: "smartphone" },
+                  ...(design.desktopScreenshot?.trim() ? [{ key: "desktop" as const, label: "Desktop", icon: "desktop_windows" }] : []),
+                  ...(design.laptopScreenshot?.trim() ? [{ key: "laptop" as const, label: "Laptop", icon: "laptop_mac" }] : []),
+                  ...(design.tabletScreenshot?.trim() ? [{ key: "tablet" as const, label: "Tablet", icon: "tablet_mac" }] : []),
+                  ...(design.mobileScreenshot?.trim() ? [{ key: "mobile" as const, label: "Mobile", icon: "smartphone" }] : []),
                   { key: "components" as const, label: "Components", icon: "widgets" },
                 ].map((tab) => (
                   <button
@@ -941,7 +1065,7 @@ export default function DesignDetail() {
             {/* ════════════════════ 3. SHOWCASE + LICENSE ════════════════════ */}
             <section id="design-showcase" className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start scroll-mt-32">
               <div data-reveal className={`${dd.reveal} lg:col-span-8 min-w-0`}>
-                <div className={dd.frame}>
+                <div className={`${dd.frame} ${isNaturalThumbnailPreview ? dd.frameNatural : ""}`}>
                   <div className={dd.frameInner}>
                     <div className={dd.browserBar}>
                       <div className={dd.dots} aria-hidden="true">
@@ -956,7 +1080,7 @@ export default function DesignDetail() {
                       <span className={`${dd.liveTag} hidden sm:inline-flex`}>LIVE</span>
                     </div>
 
-                    <div key={activeView} className={`${dd.screen} aspect-[16/10] sm:aspect-[16/9] w-full`}>
+                    <div key={activeView} className={`${dd.screen} ${isNaturalThumbnailPreview ? dd.screenNatural : "aspect-[16/10] sm:aspect-[16/9] w-full"}`}>
                       {activeView === "preview" ? (
                         directVideo ? (
                           <video
@@ -980,15 +1104,15 @@ export default function DesignDetail() {
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                             allowFullScreen
                           />
-                        ) : designGallery[0] ? (
+                        ) : thumbnailPreview ? (
                           <button
                             type="button"
-                            onClick={() => setLightboxImage(designGallery[0].src)}
-                            className="group relative w-full h-full cursor-zoom-in bg-[#02040a]"
+                            onClick={() => setLightboxImage(thumbnailPreview)}
+                            className={`${dd.naturalPreviewButton} group relative cursor-zoom-in bg-[#02040a]`}
                             title="Open the full-size design image"
                           >
-                            <img src={designGallery[0].src} alt={designGallery[0].label} className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]" />
-                            <span className="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full bg-black/70 px-3 py-2 text-xs font-bold text-white backdrop-blur-md">
+                            <img src={thumbnailPreview} alt={`${design.title} main design preview`} className={`${dd.naturalPreviewImage} transition-transform duration-500 group-hover:scale-[1.01]`} />
+                            <span className={dd.openFullSizeButton}>
                               <span className="material-symbols-outlined text-base text-[#2cecf7]">zoom_in</span>
                               Open full size
                             </span>
@@ -1002,19 +1126,25 @@ export default function DesignDetail() {
                           </div>
                         )
                       ) : activeView === "desktop" ? (
-                        <div onClick={() => setLightboxImage(design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center" title="Click to inspect full resolution">
-                          <img src={design.thumbnailUrl} alt={`${design.title} desktop layout`} className="w-full h-full object-cover" />
+                        <div onClick={() => setLightboxImage(design.desktopScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-slate-950 flex items-center justify-center" title="Click to inspect full resolution">
+                          <img src={design.desktopScreenshot || design.thumbnailUrl} alt={`${design.title} desktop layout`} className="w-full h-full object-contain" />
+                        </div>
+                      ) : activeView === "laptop" ? (
+                        <div onClick={() => setLightboxImage(design.laptopScreenshot || design.desktopScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center p-3 sm:p-6" title="Click to inspect laptop layout">
+                          <div className="w-[94%] h-[88%] rounded-xl border-4 border-slate-700 bg-black overflow-hidden shadow-2xl">
+                            <img src={design.laptopScreenshot || design.desktopScreenshot || design.thumbnailUrl} alt={`${design.title} laptop layout`} className="w-full h-full object-contain" />
+                          </div>
                         </div>
                       ) : activeView === "tablet" ? (
                         <div onClick={() => setLightboxImage(design.tabletScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center p-3 sm:p-6" title="Click to inspect tablet layout">
                           <div className="w-[88%] h-full rounded-2xl border-4 border-slate-700 bg-black overflow-hidden shadow-2xl">
-                            <img src={design.tabletScreenshot || design.thumbnailUrl} alt={`${design.title} tablet layout`} className="w-full h-full object-cover" />
+                            <img src={design.tabletScreenshot || design.thumbnailUrl} alt={`${design.title} tablet layout`} className="w-full h-full object-contain" />
                           </div>
                         </div>
                       ) : activeView === "mobile" ? (
                         <div onClick={() => setLightboxImage(design.mobileScreenshot || design.thumbnailUrl)} className="w-full h-full cursor-zoom-in bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center p-3 sm:p-6" title="Click to inspect mobile responsive layout">
                           <div className="w-40 sm:w-56 h-full rounded-[28px] border-4 border-slate-700 bg-black overflow-hidden shadow-2xl">
-                            <img src={design.mobileScreenshot || design.thumbnailUrl} alt={`${design.title} mobile layout`} className="w-full h-full object-cover" />
+                            <img src={design.mobileScreenshot || design.thumbnailUrl} alt={`${design.title} mobile layout`} className="w-full h-full object-contain" />
                           </div>
                         </div>
                       ) : (
@@ -1070,29 +1200,32 @@ export default function DesignDetail() {
                   </div>
                 </div>
 
-                {designGallery.length > 1 && (
+                {deviceGallery.length > 0 && (
                   <section className={dd.galleryPanel} aria-label={`${design.title} image gallery`}>
                     <div className={dd.galleryHeading}>
                       <div>
                         <span className={dd.galleryEyebrow}>Project gallery</span>
                         <h2>Explore every design view.</h2>
+                        <p className="mt-2 max-w-2xl text-sm leading-relaxed" style={{ color: "var(--devengine-muted)" }}>
+                          Browse the responsive device captures supplied for this design. Open any image for a full-size, scrollable inspection.
+                        </p>
                       </div>
-                      <span>{designGallery.length} images</span>
+                      <span>{deviceGallery.length} {deviceGallery.length === 1 ? "view" : "views"}</span>
                     </div>
                     <div className={dd.galleryGrid}>
-                      {designGallery.map((asset, index) => (
+                      {deviceGallery.map((asset, index) => (
                         <button
                           key={asset.id}
                           type="button"
                           onClick={() => setLightboxImage(asset.src)}
-                          className={`${dd.galleryItem} ${index === 0 ? dd.galleryItemLead : ""}`}
+                          className={dd.galleryItem}
                           title={`Open ${asset.label} full size`}
                         >
-                          <img src={asset.src} alt={asset.label} loading={index > 1 ? "lazy" : undefined} />
                           <span className={dd.galleryItemOverlay}>
                             <span>{asset.label}</span>
                             <span className="material-symbols-outlined">open_in_full</span>
                           </span>
+                          <img src={asset.src} alt={asset.label} loading={index > 1 ? "lazy" : undefined} />
                         </button>
                       ))}
                     </div>
@@ -1188,17 +1321,16 @@ export default function DesignDetail() {
                   <h2 className={`${dd.sectionTitle} mt-1`}>Everything you need to launch</h2>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ "--accent": "#2cecf7" } as React.CSSProperties}>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface} lg:col-span-12`} style={{ "--accent": "#2cecf7" } as React.CSSProperties}>
                   <span className={dd.featureIcon}><span className="material-symbols-outlined">architecture</span></span>
                   <h3 className="text-lg font-extrabold mb-2" style={{ color: "var(--devengine-text)" }}>Overview &amp; Architecture</h3>
-                  <p className="text-sm leading-relaxed" style={{ color: "var(--devengine-muted)" }}>
-                    {design.fullDescription ||
-                      "A refined portfolio page for designers, photographers, and independent makers, with a clean layout, smooth interactions, and a modern, professional look."}
-                  </p>
+                  <div style={{ color: "var(--devengine-muted)" }}>
+                    <DesignMarkdown content={design.fullDescription || "A refined portfolio page for designers, photographers, and independent makers, with a clean layout, smooth interactions, and a modern, professional look."} />
+                  </div>
                 </div>
 
-                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ ...motionDelay(100), "--accent": "#10b981" } as React.CSSProperties}>
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface} lg:col-span-7`} style={{ ...motionDelay(100), "--accent": "#10b981" } as React.CSSProperties}>
                   <span className={dd.featureIcon}><span className="material-symbols-outlined">redeem</span></span>
                   <h3 className="text-lg font-extrabold mb-3" style={{ color: "var(--devengine-text)" }}>What&apos;s Included</h3>
                   <ul className="space-y-2.5">
@@ -1217,19 +1349,14 @@ export default function DesignDetail() {
                   </ul>
                 </div>
 
-                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface}`} style={{ ...motionDelay(200), "--accent": "#818cf8" } as React.CSSProperties}>
+                <div data-reveal className={`${dd.reveal} ${dd.featureCard} ${dd.surface} lg:col-span-5`} style={{ ...motionDelay(200), "--accent": "#818cf8" } as React.CSSProperties}>
                   <span className={dd.featureIcon}><span className="material-symbols-outlined">code</span></span>
                   <h3 className="text-lg font-extrabold mb-3" style={{ color: "var(--devengine-text)" }}>Technologies</h3>
                   <div className="flex items-center gap-2 flex-wrap">
-                    {[
-                      { name: "Next.js", icon: "N" },
-                      { name: "React", icon: "⚛" },
-                      { name: "TypeScript", icon: "TS" },
-                      { name: "CSS", icon: "3" },
-                    ].map((tech) => (
-                      <span key={tech.name} className={dd.techPill}>
-                        <span className="text-[#0891b2] dark:text-[#2cecf7] font-mono text-[11px]">{tech.icon}</span>
-                        {tech.name}
+                    {(design.technologies?.length ? design.technologies : ["Next.js", "React", "TypeScript", "CSS"]).map((technology) => (
+                      <span key={technology} className={dd.techPill}>
+                        <span className="text-[#0891b2] dark:text-[#2cecf7] font-mono text-[11px]">{technology.slice(0, 2).toUpperCase()}</span>
+                        {technology}
                       </span>
                     ))}
                   </div>
@@ -1467,6 +1594,37 @@ export default function DesignDetail() {
 
         <LandingFooter />
 
+        {isLivePreviewLockOpen && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="locked-preview-title">
+            <div className="relative w-full max-w-md overflow-hidden rounded-[28px] border border-white/20 bg-white p-6 shadow-[0_28px_100px_rgba(0,0,0,.45)] dark:bg-[#07121e] sm:p-8">
+              <button
+                type="button"
+                onClick={() => setIsLivePreviewLockOpen(false)}
+                className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-[var(--devengine-border)] bg-[var(--devengine-raised)] text-[var(--devengine-text)] transition hover:border-[#2cecf7]"
+                aria-label="Close purchase prompt"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+              <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2cecf7]/15 text-[#008f9b] dark:text-[#2cecf7]">
+                <span className="material-symbols-outlined text-3xl">lock</span>
+              </span>
+              <span className="mt-6 block text-xs font-black uppercase tracking-[.16em] text-[#008f9b] dark:text-[#2cecf7]">Protected live preview</span>
+              <h2 id="locked-preview-title" className="mt-2 text-2xl font-black tracking-tight text-slate-950 dark:text-white">Full preview is locked</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Please purchase this design to see the full live preview. Your order will be reviewed and our support team will notify you with the next update.</p>
+              <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="button" onClick={() => setIsLivePreviewLockOpen(false)} className="h-11 rounded-xl border border-[var(--devengine-border)] px-5 text-sm font-bold text-[var(--devengine-text)]">Not now</button>
+                <button
+                  type="button"
+                  onClick={() => { setIsLivePreviewLockOpen(false); setIsCheckoutOpen(true); }}
+                  className="h-11 rounded-xl bg-[#2cecf7] px-5 text-sm font-black text-slate-950 shadow-[0_10px_24px_rgba(44,236,247,.28)]"
+                >
+                  Purchase this design
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ════════════════════ FULL-RESOLUTION LIGHTBOX ZOOM ════════════════════ */}
         {lightboxImage && (
           <div
@@ -1480,7 +1638,11 @@ export default function DesignDetail() {
               <img
                 src={lightboxImage}
                 alt="Full resolution inspection"
-                className={dd.lightboxImage}
+                className={`${dd.lightboxImage} ${lightboxImageIsTall ? dd.lightboxImageTall : ""}`}
+                onLoad={(event) => {
+                  const { naturalHeight, naturalWidth } = event.currentTarget;
+                  setLightboxImageIsTall(naturalHeight > naturalWidth * 1.2);
+                }}
               />
               <button
                 type="button"

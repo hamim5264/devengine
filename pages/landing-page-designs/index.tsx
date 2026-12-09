@@ -27,19 +27,6 @@ import { DEFAULT_MARKETPLACE_SETTINGS } from "@/types/marketplace";
 type SortOption = "popular" | "sales" | "rating" | "newest" | "price_asc" | "price_desc";
 type PriceOption = "all" | "free" | "paid";
 
-// Standard 9 Primary Categories matching Image 2 exactly
-const HERO_PRIMARY_CATEGORIES = [
-  { slug: "all", name: "All Designs", count: 128, icon: "grid_view" },
-  { slug: "saas", name: "SaaS", count: 24, icon: "cloud" },
-  { slug: "agency", name: "Agency", count: 12, icon: "palette" },
-  { slug: "portfolio", name: "Portfolio", count: 16, icon: "person" },
-  { slug: "ecommerce", name: "E-commerce", count: 18, icon: "shopping_cart" },
-  { slug: "startup", name: "Startup", count: 10, icon: "rocket_launch" },
-  { slug: "business", name: "Business", count: 14, icon: "business_center" },
-  { slug: "education", name: "Education", count: 8, icon: "menu_book" },
-  { slug: "healthcare", name: "Healthcare", count: 6, icon: "health_and_safety" },
-];
-
 // Distinct colorful light tints for each category icon
 const CATEGORY_ICON_COLORS: Record<string, string> = {
   all: "#06b6d4", // Cyan
@@ -62,7 +49,6 @@ const CATEGORY_ICON_COLORS: Record<string, string> = {
   "personal-branding": "#60a5fa", // Indigo Blue
 };
 
-// Additional categories accessible via the "More ∨" hub
 // Ambient hero particles: fixed positions so server and client markup match.
 const HERO_PARTICLES = [
   { left: "12%", top: "62%", delay: "0s", duration: "9s" },
@@ -76,17 +62,6 @@ const HERO_PARTICLES = [
 
 const motionDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 const motionIndex = (i: number, extra: Record<string, string> = {}) => ({ "--i": i, ...extra }) as CSSProperties;
-
-const EXTENDED_CATEGORIES = [
-  { slug: "ai-technology", name: "AI & Technology", count: 15, icon: "psychology", desc: "ML, Neural & DeepTech" },
-  { slug: "crypto-trading", name: "Crypto & Trading", count: 9, icon: "currency_bitcoin", desc: "Web3 & FinTech" },
-  { slug: "real-estate", name: "Real Estate", count: 11, icon: "apartment", desc: "Luxury Architecture & Realty" },
-  { slug: "mobile-apps", name: "Mobile Apps", count: 14, icon: "smartphone", desc: "iOS & Android Launches" },
-  { slug: "finance", name: "Finance & Banking", count: 8, icon: "account_balance", desc: "Investments & Treasury" },
-  { slug: "restaurant", name: "Restaurant & Food", count: 6, icon: "restaurant", desc: "Dining, Cafes & Delivery" },
-  { slug: "coming-soon", name: "Coming Soon", count: 4, icon: "schedule", desc: "Pre-launch Waitlists & Hype" },
-  { slug: "personal-branding", name: "Personal Brand", count: 10, icon: "verified_user", desc: "Creators & Executives" },
-];
 
 export default function MarketplaceExplore() {
   const router = useRouter();
@@ -212,7 +187,7 @@ export default function MarketplaceExplore() {
           getPublishedDesigns({ sortBy: "popular" }),
           getMarketplaceSettings(),
         ]);
-        setCategories(loadedCategories.filter((item) => item.isActive && item.slug !== "all"));
+        setCategories(loadedCategories);
         setDesigns(loadedDesigns);
         setSettings(loadedSettings);
       } finally {
@@ -348,18 +323,55 @@ export default function MarketplaceExplore() {
     }
   };
 
-  // Determine Category counts dynamically or with default matching Image 2
-  const getCategoryCount = (slug: string, defaultFallback: number) => {
-    if (slug === "all") {
-      return Math.max(designs.length, 128);
-    }
-    const matching = designs.filter((d) => d.category === slug).length;
-    return matching > 0 ? matching : defaultFallback;
-  };
+  // Category labels, icons, descriptions, visibility, and order are administered in
+  // Firestore. Existing duplicate records are collapsed here so public visitors only
+  // ever see one category choice for a name or slug.
+  const marketplaceCategories = useMemo(() => {
+    const seenNames = new Set<string>();
+    const seenSlugs = new Set<string>();
+    return categories
+      .filter((item) => item.isActive && item.slug !== "all")
+      .filter((item) => {
+        const name = item.name.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+        const slug = item.slug.trim().toLocaleLowerCase();
+        if (!name || !slug || seenNames.has(name) || seenSlugs.has(slug)) return false;
+        seenNames.add(name);
+        seenSlugs.add(slug);
+        return true;
+      })
+      .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0) || a.name.localeCompare(b.name));
+  }, [categories]);
 
-  // Check if active category is inside the "More" extended list
-  const isMoreCategoryActive = EXTENDED_CATEGORIES.some((c) => c.slug === category);
-  const activeMoreCategory = EXTENDED_CATEGORIES.find((c) => c.slug === category);
+  const categoryCountBySlug = useMemo(() => {
+    return designs.reduce<Record<string, number>>((counts, design) => {
+      if (design.category) counts[design.category] = (counts[design.category] || 0) + 1;
+      return counts;
+    }, {});
+  }, [designs]);
+
+  const primaryCategories = useMemo(
+    () => [
+      { id: "all", slug: "all", name: "All Designs", icon: "grid_view", description: "Every published design" },
+      ...marketplaceCategories.slice(0, 8).map((item) => ({
+        id: item.id,
+        slug: item.slug,
+        name: item.name,
+        icon: item.icon || "category",
+        description: item.description || "Explore this design collection",
+      })),
+    ],
+    [marketplaceCategories],
+  );
+  const extendedCategories = marketplaceCategories.slice(8).map((item) => ({
+    id: item.id,
+    slug: item.slug,
+    name: item.name,
+    icon: item.icon || "category",
+    description: item.description || "Explore this design collection",
+  }));
+  const getCategoryCount = (slug: string) => slug === "all" ? designs.length : categoryCountBySlug[slug] || 0;
+  const isMoreCategoryActive = extendedCategories.some((item) => item.slug === category);
+  const activeMoreCategory = extendedCategories.find((item) => item.slug === category);
 
   return (
     <>
@@ -526,9 +538,9 @@ export default function MarketplaceExplore() {
               {/* 10 Items: Exactly 10 columns on desktop, 5 columns on mobile — zero scrollbars */}
               <div className="w-full overflow-hidden">
                 <div className="grid grid-cols-5 md:grid-cols-10 gap-1.5 sm:gap-2 w-full">
-                  {HERO_PRIMARY_CATEGORIES.map((cat, catIndex) => {
+                  {primaryCategories.map((cat, catIndex) => {
                     const isSelected = category === cat.slug;
-                    const displayCount = getCategoryCount(cat.slug, cat.count);
+                    const displayCount = getCategoryCount(cat.slug);
                     const iconLightColor = CATEGORY_ICON_COLORS[cat.slug] || "#2cecf7";
 
                     return (
@@ -568,12 +580,12 @@ export default function MarketplaceExplore() {
                     );
                   })}
 
-                  {/* 10th Card: More ∨ Button */}
-                  <button
+                  {/* Extra live categories remain available in the expandable command deck. */}
+                  {extendedCategories.length > 0 && <button
                     ref={dropdownRef}
                     type="button"
                     onClick={() => setShowMoreDropdown(!showMoreDropdown)}
-                    style={motionIndex(HERO_PRIMARY_CATEGORIES.length, { "--tile-color": "#8b5cf6" })}
+                    style={motionIndex(primaryCategories.length, { "--tile-color": "#8b5cf6" })}
                     className={`${fx.tile} ${isMoreCategoryActive || showMoreDropdown ? fx.tileActive : ""} flex flex-col items-center justify-center w-full h-[88px] sm:h-[94px] p-1.5 sm:p-2 rounded-2xl transition-all duration-200 cursor-pointer min-w-0 ${
                       isMoreCategoryActive || showMoreDropdown
                         ? "bg-[#2cecf7] text-[#02040a] shadow-lg shadow-[#2cecf7]/30 scale-[1.02] font-black border-transparent"
@@ -607,9 +619,9 @@ export default function MarketplaceExplore() {
                           : "text-slate-400 dark:text-slate-500"
                       }`}
                     >
-                      ({activeMoreCategory ? getCategoryCount(activeMoreCategory.slug, activeMoreCategory.count) : EXTENDED_CATEGORIES.length})
+                          ({activeMoreCategory ? getCategoryCount(activeMoreCategory.slug) : extendedCategories.length})
                     </span>
-                  </button>
+                  </button>}
                 </div>
               </div>
 
@@ -625,7 +637,7 @@ export default function MarketplaceExplore() {
                         Explore Specializations & Niches
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-cyan-50 dark:bg-cyan-950/60 text-[#0891b2] dark:text-[#2cecf7] text-[10px] font-bold">
-                        {EXTENDED_CATEGORIES.length} Categories
+                        {extendedCategories.length} Categories
                       </span>
                     </div>
                     <button
@@ -639,9 +651,9 @@ export default function MarketplaceExplore() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-3.5">
-                    {EXTENDED_CATEGORIES.map((cat, deckIndex) => {
+                    {extendedCategories.map((cat, deckIndex) => {
                       const isCatSelected = category === cat.slug;
-                      const catCount = getCategoryCount(cat.slug, cat.count);
+                      const catCount = getCategoryCount(cat.slug);
                       const catIconColor = CATEGORY_ICON_COLORS[cat.slug] || "#2cecf7";
 
                       return (
@@ -675,7 +687,7 @@ export default function MarketplaceExplore() {
                                   isCatSelected ? "text-[#02040a]/80 font-medium" : "text-slate-400"
                                 }`}
                               >
-                                {cat.desc}
+                                {cat.description}
                               </div>
                             </div>
                           </div>
@@ -702,7 +714,7 @@ export default function MarketplaceExplore() {
               <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Showing{" "}
                 <span key={filtered.length} className={fx.countPill}>
-                  {filtered.length || 128}
+                  {filtered.length}
                 </span>{" "}
                 landing page designs
               </div>

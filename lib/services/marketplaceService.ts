@@ -368,6 +368,9 @@ export async function getPublishedDesigns(params?: {
     // Sort in memory for maximum reliability
     const sort = params?.sortBy || "popular";
     designs.sort((a, b) => {
+      // A pinned design is an explicit admin choice and must win over any visitor sort.
+      const pinDifference = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned));
+      if (pinDifference) return pinDifference;
       if (sort === "sales") return (b.salesCount || 0) - (a.salesCount || 0);
       if (sort === "rating") return (b.rating || 0) - (a.rating || 0);
       if (sort === "newest") return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();

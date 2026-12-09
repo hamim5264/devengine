@@ -35,6 +35,12 @@ export interface LandingDesign {
   isFeatured: boolean;
   isPopular: boolean;
   isTrending: boolean;
+  isNew?: boolean;
+  isBestSeller?: boolean;
+  isEditorsPick?: boolean;
+  isLimitedOffer?: boolean;
+  /** Pinned designs stay first in every public marketplace sort. */
+  isPinned?: boolean;
   displayOrder: number;
   status: "published" | "draft" | "archived";
 

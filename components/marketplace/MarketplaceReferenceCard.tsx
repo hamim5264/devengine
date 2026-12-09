@@ -44,7 +44,17 @@ export default function MarketplaceReferenceCard({
   const isTrend = design.isTrending || design.slug === "framefolio" || design.displayOrder === 1;
   const isBest = design.isFeatured || design.slug === "northstar-creative" || design.displayOrder === 2;
 
-  const badge = isPop
+  const badge = design.isPinned
+    ? { label: "Pinned", icon: "keep", bg: "bg-rose-500 text-white" }
+    : design.isLimitedOffer
+    ? { label: "Limited offer", icon: "local_fire_department", bg: "bg-rose-500 text-white" }
+    : design.isNew
+    ? { label: "New", icon: "fiber_new", bg: "bg-sky-500 text-white" }
+    : design.isEditorsPick
+    ? { label: "Editor's pick", icon: "verified", bg: "bg-emerald-500 text-white" }
+    : design.isBestSeller
+    ? { label: "Best seller", icon: "workspace_premium", bg: "bg-orange-500 text-white" }
+    : isPop
     ? { label: "Popular", icon: "star", bg: "bg-amber-400 text-amber-950" }
     : isTrend
     ? { label: "Trending", icon: "bolt", bg: "bg-orange-500 text-white" }

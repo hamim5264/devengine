@@ -30,6 +30,102 @@ import { DEFAULT_MARKETPLACE_SETTINGS } from "@/types/marketplace";
 type ActiveTab = "designs" | "categories" | "orders" | "reviews" | "analytics" | "settings";
 type FileUploadField = "thumbnailUrl" | "desktopScreenshot" | "laptopScreenshot" | "tabletScreenshot" | "mobileScreenshot" | "gallery" | "videoUrl" | "howItWorksVideo";
 type UploadProgress = { isUploading: boolean; percentage: number };
+type DesignBadgeKey = "isFeatured" | "isPopular" | "isTrending" | "isNew" | "isBestSeller" | "isEditorsPick" | "isLimitedOffer";
+
+const DESIGN_BADGES: Array<{ key: DesignBadgeKey; label: string; description: string; icon: string; accent: string }> = [
+  { key: "isFeatured", label: "Featured", description: "Highlight this design in curated collections.", icon: "auto_awesome", accent: "text-[#2cecf7]" },
+  { key: "isPopular", label: "Popular", description: "Signals a customer favourite.", icon: "star", accent: "text-amber-500" },
+  { key: "isTrending", label: "Trending", description: "Marks a design gaining attention.", icon: "trending_up", accent: "text-violet-500" },
+  { key: "isNew", label: "New", description: "Calls out a fresh marketplace release.", icon: "fiber_new", accent: "text-sky-500" },
+  { key: "isBestSeller", label: "Best seller", description: "Use for proven, high-performing designs.", icon: "workspace_premium", accent: "text-orange-500" },
+  { key: "isEditorsPick", label: "Editor's pick", description: "A hand-selected team recommendation.", icon: "verified", accent: "text-emerald-500" },
+  { key: "isLimitedOffer", label: "Limited offer", description: "Adds urgency for a limited promotion.", icon: "local_fire_department", accent: "text-rose-500" },
+];
+
+const normalizeCategoryIdentity = (value: string | undefined) =>
+  String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+
+function SearchableCategorySelect({
+  categories,
+  value,
+  onChange,
+  includeAll = false,
+  allLabel = "All categories",
+  placeholder = "Choose a category",
+}: {
+  categories: DesignCategory[];
+  value: string;
+  onChange: (slug: string) => void;
+  includeAll?: boolean;
+  allLabel?: string;
+  placeholder?: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selected = value === "all" && includeAll ? { name: allLabel, slug: "all" } : categories.find((category) => category.slug === value);
+  const visibleCategories = categories.filter((category) => category.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+
+  const choose = (slug: string) => {
+    onChange(slug);
+    setIsOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        className="flex w-full min-w-[13rem] items-center justify-between gap-3 rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] px-3 py-2.5 text-left text-xs text-[var(--devengine-text)] transition-colors hover:border-[#2cecf7]/60 focus:outline-none focus:border-[#2cecf7]"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+      >
+        <span className="truncate">{selected?.name || placeholder}</span>
+        <span className="material-symbols-outlined shrink-0 text-base text-[#2cecf7]">expand_more</span>
+      </button>
+      {isOpen && (
+        <div className="absolute left-0 z-[75] mt-2 w-full min-w-[17rem] overflow-hidden rounded-2xl border border-[#2cecf7]/35 bg-[var(--devengine-surface)] p-2 shadow-2xl">
+          <div className="relative mb-2">
+            <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-[#2cecf7]">search</span>
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search categories..."
+              className="w-full rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] py-2 pl-8 pr-3 text-xs text-[var(--devengine-text)] outline-none focus:border-[#2cecf7]"
+            />
+          </div>
+          <div className="max-h-56 space-y-0.5 overflow-y-auto pr-1" role="listbox">
+            {includeAll && !query.trim() && (
+              <button
+                type="button"
+                onClick={() => choose("all")}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${value === "all" ? "bg-[#2cecf7] font-bold text-[#02040a]" : "hover:bg-[#2cecf7]/10"}`}
+              >
+                {allLabel}
+                {value === "all" && <span className="material-symbols-outlined text-sm">check</span>}
+              </button>
+            )}
+            {visibleCategories.map((category) => (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => choose(category.slug)}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors ${value === category.slug ? "bg-[#2cecf7] font-bold text-[#02040a]" : "hover:bg-[#2cecf7]/10"}`}
+              >
+                <span className="truncate">{category.name}</span>
+                {value === category.slug && <span className="material-symbols-outlined text-sm">check</span>}
+              </button>
+            ))}
+            {visibleCategories.length === 0 && (
+              <p className="px-3 py-4 text-center text-xs text-[var(--devengine-muted)]">No matching categories.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const INITIAL_DESIGN: Partial<LandingDesign> = {
   title: "",
@@ -67,6 +163,11 @@ const INITIAL_DESIGN: Partial<LandingDesign> = {
   isFeatured: false,
   isPopular: false,
   isTrending: false,
+  isNew: false,
+  isBestSeller: false,
+  isEditorsPick: false,
+  isLimitedOffer: false,
+  isPinned: false,
   displayOrder: 0,
   status: "published",
   salesCount: 0,
@@ -263,6 +364,37 @@ export default function LandingPageDesignsAdmin() {
     }
   }, [ready]);
 
+  // Existing duplicate documents are kept intact so no design data is lost, but admin
+  // choices are de-duplicated by name and presented alphabetically from now on.
+  const selectableCategories = useMemo(() => {
+    const seen = new Set<string>();
+    return categories
+      .filter((category) => {
+        if (category.slug === "all") return false;
+        const identity = normalizeCategoryIdentity(category.name);
+        if (!identity || seen.has(identity)) return false;
+        seen.add(identity);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [categories]);
+
+  const nextDesignDisplayOrder = useMemo(
+    () => Math.max(0, ...designs.map((design) => Number(design.displayOrder) || 0)) + 1,
+    [designs],
+  );
+
+  const nextCategoryDisplayOrder = useMemo(
+    () => Math.max(0, ...categories.map((category) => Number(category.displayOrder) || 0)) + 1,
+    [categories],
+  );
+
+  const openNewDesign = () => {
+    setEditingDesign({ ...INITIAL_DESIGN, displayOrder: nextDesignDisplayOrder });
+    setUploadProgress({});
+    setIsDesignModalOpen(true);
+  };
+
   // Filtered designs
   const filteredDesigns = useMemo(() => {
     return designs.filter((d) => {
@@ -323,7 +455,7 @@ export default function LandingPageDesignsAdmin() {
     }
     setSaving(true);
     try {
-      const catObj = categories.find((c) => c.slug === editingDesign.category);
+      const catObj = selectableCategories.find((c) => c.slug === editingDesign.category);
       const payload: Partial<LandingDesign> = {
         ...editingDesign,
         categoryName: catObj ? catObj.name : editingDesign.categoryName || "SaaS",
@@ -356,6 +488,8 @@ export default function LandingPageDesignsAdmin() {
         title: `${design.title} (Copy)`,
         slug: `${design.slug}-copy-${Math.floor(1000 + Math.random() * 9000)}`,
         status: "draft",
+        isPinned: false,
+        displayOrder: nextDesignDisplayOrder,
         salesCount: 0,
         viewsCount: 0,
         favoritesCount: 0,
@@ -389,6 +523,17 @@ export default function LandingPageDesignsAdmin() {
       showNotification("Name and slug are required for category.", "error");
       return;
     }
+    const normalizedName = normalizeCategoryIdentity(editingCategory.name);
+    const normalizedSlug = String(editingCategory.slug).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    const localDuplicate = categories.find(
+      (category) =>
+        category.id !== editingCategory.id &&
+        (normalizeCategoryIdentity(category.name) === normalizedName || category.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") === normalizedSlug),
+    );
+    if (localDuplicate) {
+      showNotification(`Category "${localDuplicate.name}" already exists. Choose a different name and slug.`, "error");
+      return;
+    }
     setSaving(true);
     try {
       const result = await adminSaveCategory({
@@ -398,7 +543,7 @@ export default function LandingPageDesignsAdmin() {
       const savedCategory = result.category;
       setCategories((current) =>
         [...current.filter((category) => category.id !== savedCategory.id && category.slug !== savedCategory.slug), savedCategory]
-          .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name)),
+          .sort((a, b) => a.name.localeCompare(b.name)),
       );
       if (isCreatingCategoryFromDesign) {
         setEditingDesign((current) => ({
@@ -617,11 +762,7 @@ export default function LandingPageDesignsAdmin() {
             </button>
 
             <button
-              onClick={() => {
-                setEditingDesign(INITIAL_DESIGN);
-                setUploadProgress({});
-                setIsDesignModalOpen(true);
-              }}
+              onClick={openNewDesign}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#2cecf7] text-[#02040a] hover:bg-[#2cecf7]/90 transition-all shadow-[0_0_20px_rgba(44,236,247,0.25)]"
             >
               <span className="material-symbols-outlined text-base">add_circle</span>
@@ -705,19 +846,14 @@ export default function LandingPageDesignsAdmin() {
                 />
               </div>
 
-              <div className="flex items-center gap-3">
-                <select
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <SearchableCategorySelect
+                  categories={selectableCategories}
                   value={selectedCatFilter}
-                  onChange={(e) => setSelectedCatFilter(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)] focus:outline-none focus:border-[#2cecf7]"
-                >
-                  <option value="all">All Categories ({categories.length})</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedCatFilter}
+                  includeAll
+                  allLabel={`All categories (${selectableCategories.length})`}
+                />
 
                 <select
                   value={statusFilter}
@@ -745,11 +881,7 @@ export default function LandingPageDesignsAdmin() {
                     : "Create your first landing page design to start selling in the marketplace."}
                 </p>
                 <button
-                  onClick={() => {
-                    setEditingDesign(INITIAL_DESIGN);
-                    setUploadProgress({});
-                    setIsDesignModalOpen(true);
-                  }}
+                  onClick={openNewDesign}
                   className="mt-4 px-4 py-2 bg-[#2cecf7] text-[#02040a] font-bold text-xs rounded-xl"
                 >
                   + Add First Design
@@ -829,6 +961,11 @@ export default function LandingPageDesignsAdmin() {
 
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-1 flex-wrap">
+                            {design.isPinned && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+                                Pinned
+                              </span>
+                            )}
                             {design.isFeatured && (
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#2cecf7]/15 text-[#2cecf7] border border-[#2cecf7]/30">
                                 Featured
@@ -844,6 +981,10 @@ export default function LandingPageDesignsAdmin() {
                                 Trending
                               </span>
                             )}
+                            {design.isNew && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-500 border border-sky-500/30">New</span>}
+                            {design.isBestSeller && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/15 text-orange-500 border border-orange-500/30">Best seller</span>}
+                            {design.isEditorsPick && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Editor's pick</span>}
+                            {design.isLimitedOffer && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500 border border-rose-500/30">Limited</span>}
                           </div>
                         </td>
 
@@ -932,7 +1073,7 @@ export default function LandingPageDesignsAdmin() {
                     slug: "",
                     description: "",
                     icon: "category",
-                    displayOrder: categories.length + 1,
+                    displayOrder: nextCategoryDisplayOrder,
                     isActive: true,
                   });
                   setIsCategoryModalOpen(true);
@@ -944,7 +1085,7 @@ export default function LandingPageDesignsAdmin() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {categories.map((cat) => (
+              {selectableCategories.map((cat) => (
                 <div
                   key={cat.id}
                   className="p-5 rounded-2xl border border-[var(--devengine-border)] bg-[var(--devengine-surface)] flex flex-col justify-between"
@@ -1467,16 +1608,20 @@ export default function LandingPageDesignsAdmin() {
 
       {/* ════════════════════ MODAL: CREATE / EDIT DESIGN ════════════════════ */}
       {isDesignModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-[var(--devengine-surface)] border border-[var(--devengine-border)] rounded-3xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--devengine-border)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6">
+          <div className="my-auto w-full max-w-5xl space-y-6 rounded-3xl border border-[var(--devengine-border)] bg-[var(--devengine-surface)] p-5 shadow-2xl sm:p-8 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 rounded-2xl border border-[#2cecf7]/20 bg-[#2cecf7]/[0.055] p-4 sm:p-5">
               <div>
                 <h2 className="text-xl font-bold">
                   {editingDesign.id ? "Edit Landing Page Design" : "Create New Landing Page Design"}
                 </h2>
-                <p className="text-xs text-[var(--devengine-muted)]">
-                  Add preview screenshots, live demo links, source code deliverables, and pricing.
+                <p className="mt-1 text-xs leading-relaxed text-[var(--devengine-muted)]">
+                  Work through the sections below at your own pace. Responsive captures, video, reviews, and extra badges are optional and can be added later.
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-semibold">
+                  <span className="rounded-full bg-[#2cecf7]/15 px-2.5 py-1 text-[#2cecf7]">Auto order #{editingDesign.displayOrder ?? nextDesignDisplayOrder}</span>
+                  <span className="rounded-full border border-[var(--devengine-border)] px-2.5 py-1 text-[var(--devengine-muted)]">Images can be added later</span>
+                </div>
               </div>
               <button
                 onClick={() => {
@@ -1491,10 +1636,11 @@ export default function LandingPageDesignsAdmin() {
 
             <form onSubmit={handleSaveDesign} className="space-y-6 text-xs">
               {/* SECTION: BASIC INFO */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-[#2cecf7] uppercase tracking-wider font-mono">
-                  1. Basic Information
-                </h3>
+              <div className="space-y-4 rounded-2xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)]/35 p-4 sm:p-5">
+                <div>
+                  <h3 className="text-sm font-bold text-[#2cecf7] uppercase tracking-wider font-mono">1. Basic Information</h3>
+                  <p className="mt-1 text-[11px] text-[var(--devengine-muted)]">Start with the customer-facing identity and publish status.</p>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block font-semibold mb-1">Design Title *</label>
@@ -1564,7 +1710,7 @@ export default function LandingPageDesignsAdmin() {
                             slug: "",
                             description: "",
                             icon: "category",
-                            displayOrder: categories.length + 1,
+                            displayOrder: nextCategoryDisplayOrder,
                             isActive: true,
                           });
                           setIsCategoryModalOpen(true);
@@ -1575,25 +1721,19 @@ export default function LandingPageDesignsAdmin() {
                         Add category
                       </button>
                     </div>
-                    <select
-                      value={editingDesign.category || "saas"}
-                      onChange={(e) => {
-                        const slug = e.target.value;
-                        const match = categories.find((c) => c.slug === slug);
+                    <SearchableCategorySelect
+                      categories={selectableCategories}
+                      value={editingDesign.category || ""}
+                      placeholder="Select a category"
+                      onChange={(slug) => {
+                        const match = selectableCategories.find((c) => c.slug === slug);
                         setEditingDesign({
                           ...editingDesign,
                           category: slug,
                           categoryName: match ? match.name : slug,
                         });
                       }}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)] focus:outline-none focus:border-[#2cecf7]"
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.slug}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -2175,51 +2315,77 @@ export default function LandingPageDesignsAdmin() {
               </div>
 
               {/* SECTION: BADGES & CONTROLS */}
-              <div className="space-y-4 pt-4 border-t border-[var(--devengine-border)]">
-                <h3 className="text-sm font-bold text-[#2cecf7] uppercase tracking-wider font-mono">
-                  5. Badges & Display Priority
-                </h3>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <label className="flex items-center gap-2 p-3 rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editingDesign.isFeatured || false}
-                      onChange={(e) => setEditingDesign({ ...editingDesign, isFeatured: e.target.checked })}
-                      className="rounded border-[var(--devengine-border)] text-[#2cecf7]"
-                    />
-                    <span className="font-semibold">Featured Badge</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-3 rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editingDesign.isPopular || false}
-                      onChange={(e) => setEditingDesign({ ...editingDesign, isPopular: e.target.checked })}
-                      className="rounded border-[var(--devengine-border)] text-amber-400"
-                    />
-                    <span className="font-semibold">Popular Badge</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-3 rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editingDesign.isTrending || false}
-                      onChange={(e) => setEditingDesign({ ...editingDesign, isTrending: e.target.checked })}
-                      className="rounded border-[var(--devengine-border)] text-purple-400"
-                    />
-                    <span className="font-semibold">Trending Badge</span>
-                  </label>
-
+              <div className="space-y-5 border-t border-[var(--devengine-border)] pt-5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <label className="block font-semibold mb-1">Display Order</label>
+                    <h3 className="text-sm font-bold text-[#2cecf7] uppercase tracking-wider font-mono">5. Badges & Display Priority</h3>
+                    <p className="mt-1 text-[11px] text-[var(--devengine-muted)]">Choose only the labels that should appear on the public card. Pinning always takes priority over every public sort.</p>
+                  </div>
+                  <span className="inline-flex w-fit items-center gap-1 rounded-full border border-[var(--devengine-border)] px-2.5 py-1 text-[10px] text-[var(--devengine-muted)]">
+                    <span className="material-symbols-outlined text-xs text-[#2cecf7]">tune</span>
+                    Lower display order appears earlier
+                  </span>
+                </div>
+
+                <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors ${editingDesign.isPinned ? "border-rose-500/60 bg-rose-500/10" : "border-[var(--devengine-border)] bg-[var(--devengine-raised)] hover:border-rose-500/40"}`}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingDesign.isPinned)}
+                    onChange={(event) => setEditingDesign({ ...editingDesign, isPinned: event.target.checked })}
+                    className="mt-0.5 rounded border-[var(--devengine-border)] text-rose-500 focus:ring-rose-500"
+                  />
+                  <span className="flex min-w-0 gap-2">
+                    <span className="material-symbols-outlined text-lg text-rose-500">keep</span>
+                    <span>
+                      <span className="block text-xs font-bold">Pin this design to the top</span>
+                      <span className="mt-0.5 block text-[11px] text-[var(--devengine-muted)]">This listing remains first on the public marketplace, even when visitors choose a different sort.</span>
+                    </span>
+                  </span>
+                </label>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {DESIGN_BADGES.map((badge) => (
+                    <label
+                      key={badge.key}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${editingDesign[badge.key] ? "border-[#2cecf7]/55 bg-[#2cecf7]/[0.08]" : "border-[var(--devengine-border)] bg-[var(--devengine-raised)] hover:border-[#2cecf7]/35"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingDesign[badge.key])}
+                        onChange={(event) => setEditingDesign({ ...editingDesign, [badge.key]: event.target.checked })}
+                        className="mt-0.5 rounded border-[var(--devengine-border)] text-[#2cecf7] focus:ring-[#2cecf7]"
+                      />
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 text-xs font-bold">
+                          <span className={`material-symbols-outlined text-base ${badge.accent}`}>{badge.icon}</span>
+                          {badge.label}
+                        </span>
+                        <span className="mt-1 block text-[10px] leading-relaxed text-[var(--devengine-muted)]">{badge.description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--devengine-border)] bg-[var(--devengine-raised)] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div>
+                    <label className="block text-xs font-bold">Display order</label>
+                    <p className="mt-1 text-[11px] text-[var(--devengine-muted)]">New designs are assigned the next available order automatically. Change it if you want a specific manual position.</p>
                     <input
                       type="number"
-                      value={editingDesign.displayOrder || 0}
-                      onChange={(e) => setEditingDesign({ ...editingDesign, displayOrder: Number(e.target.value) })}
-                      className="w-full px-3 py-2 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
+                      min={0}
+                      value={editingDesign.displayOrder ?? nextDesignDisplayOrder}
+                      onChange={(event) => setEditingDesign({ ...editingDesign, displayOrder: Math.max(0, Number(event.target.value)) })}
+                      className="mt-3 w-full rounded-xl border border-[var(--devengine-border)] bg-[var(--devengine-surface)] px-3 py-2.5 text-xs text-[var(--devengine-text)] outline-none focus:border-[#2cecf7]"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingDesign({ ...editingDesign, displayOrder: nextDesignDisplayOrder })}
+                    className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-[#2cecf7]/35 bg-[#2cecf7]/10 px-3 text-xs font-bold text-[#2cecf7] transition-colors hover:bg-[#2cecf7]/20"
+                  >
+                    <span className="material-symbols-outlined text-sm">auto_awesome</span>
+                    Use auto #{nextDesignDisplayOrder}
+                  </button>
                 </div>
               </div>
 
@@ -2329,9 +2495,10 @@ export default function LandingPageDesignsAdmin() {
         <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[var(--devengine-surface)] border border-[var(--devengine-border)] rounded-3xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-[var(--devengine-border)]">
-              <h2 className="text-lg font-bold">
-                {editingCategory.id ? "Edit Category" : "Create New Category"}
-              </h2>
+              <div>
+                <h2 className="text-lg font-bold">{editingCategory.id ? "Edit Category" : "Create New Category"}</h2>
+                <p className="mt-1 text-[11px] text-[var(--devengine-muted)]">Names and slugs are checked against the database before they are saved.</p>
+              </div>
               <button
                 onClick={() => {
                   setIsCategoryModalOpen(false);
@@ -2406,6 +2573,7 @@ export default function LandingPageDesignsAdmin() {
                     onChange={(e) => setEditingCategory({ ...editingCategory, displayOrder: Number(e.target.value) })}
                     className="w-full px-4 py-2.5 rounded-xl bg-[var(--devengine-raised)] border border-[var(--devengine-border)] text-xs text-[var(--devengine-text)]"
                   />
+                  {!editingCategory.id && <p className="mt-1 text-[10px] text-[var(--devengine-muted)]">Suggested next order: {nextCategoryDisplayOrder}</p>}
                 </div>
 
                 <div className="flex items-center gap-2 pt-6">
